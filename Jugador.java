@@ -1,5 +1,25 @@
 public class Jugador {
-        public static void main(String[] args) {
-        System.out.println("Be like a woman");
-        }
+    private final int id;
+    private final String nombre;
+    private final Rol rol;
+    private final Billetera billetera;
+
+
+    public Jugador (int id , String nombre , Rol rol) {
+        this.id = id;
+        this.nombre = nombre;
+        this.rol = rol;
+        this.billetera = new Billetera(
+            ConfiguracionesCasino.SALDO_INICIAL,
+            rol == Rol.ADMIN
+        );
+    }
+
+
+    public int GetId() {return id;}
+    public String getNombre() { return nombre;}
+    public Rol getRol() { return rol;}
+    public Billetera getBilletera() {return billetera;}
 }
+
+    

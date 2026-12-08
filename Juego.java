@@ -1,5 +1,9 @@
-public class Juego {
-    public static void main(String[] args) {
-        System.out.println("Be like a woman");
-        }
+public interface Juego {
+    String getId();
+    String getNombre();
+    void iniciarRonda(Apuesta apuesta);
+    void ejecutarAccion(Accion accion);
+    boolean rondaTerminada();
+    String getEstado();
+    ResultadoJuego getResultado();
 }
