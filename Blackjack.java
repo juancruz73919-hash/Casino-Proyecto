@@ -1,3 +1,6 @@
+import java.util.List;
+
+
 public class Blackjack implements Juego {
     private final Baraja baraja;
     private final Mano manoJugador = new Mano();
@@ -65,6 +68,10 @@ public class Blackjack implements Juego {
             default:
                 throw new IllegalArgumentException("Acción no válida en blackjack: " + accion);
         }
+    }
+    @Override
+    public List<Accion> getAccionesDisponibles() {
+        return terminada ? List.of() : List.of(Accion.PEDIR, Accion.PLANTARSE);
     }
 
     private void turnoCrupier() {

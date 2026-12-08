@@ -1,14 +1,46 @@
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
         Scanner entrada = new Scanner(System.in);
         Jugador jugador = new Jugador(1, "Admin", Rol.ADMIN);
-        Juego juego = new Blackjack(new GeneradorReal());
         ApuestaService servicio = new ApuestaService();
-        String moneda = ConfiguracionesCasino.NOMBRE_MONEDA;
 
-        System.out.println("=== " + juego.getNombre() + " ===");
+        GeneradorAleatorio generador = new GeneradorReal();
+        RegistroJuegos registro = new RegistroJuegos();
+        registro.registrar(new Blackjack(generador));
+        registro.registrar(new Dados(generador));
+
+        while (true) {
+            List<Juego> juegos = registro.listar();
+            System.out.println("\n=== CASINO ===");
+            for (int i = 0; i < juegos.size(); i++) {
+                System.out.println((i + 1) + ") " + juegos.get(i).getNombre());
+            }
+            System.out.println("0) Salir");
+            System.out.print("Elige un juego: ");
+
+            int opcion;
+            try {
+                opcion = Integer.parseInt(entrada.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Opción no válida.");
+                continue;
+            }
+            if (opcion == 0) break;
+            if (opcion < 1 || opcion > juegos.size()) {
+                System.out.println("Opción no válida.");
+                continue;
+            }
+            jugar(entrada, jugador, juegos.get(opcion - 1), servicio);
+        }
+        System.out.println("¡Hasta luego!");
+    }
+
+    private static void jugar(Scanner entrada, Jugador jugador, Juego juego, ApuestaService servicio) {
+        String moneda = ConfiguracionesCasino.NOMBRE_MONEDA;
+        System.out.println("\n=== " + juego.getNombre() + " ===");
 
         boolean seguir = true;
         while (seguir) {
@@ -27,13 +59,15 @@ public class Main {
 
             while (!juego.rondaTerminada()) {
                 System.out.println("\n" + juego.getEstado());
-                System.out.print("[p] pedir carta, [s] plantarse: ");
-                String opcion = entrada.nextLine().trim().toLowerCase();
-                if (opcion.equals("p")) {
-                    servicio.ejecutarAccion(juego, apuesta, Accion.PEDIR);
-                } else if (opcion.equals("s")) {
-                    servicio.ejecutarAccion(juego, apuesta, Accion.PLANTARSE);
-                } else {
+                List<Accion> acciones = juego.getAccionesDisponibles();
+                for (int i = 0; i < acciones.size(); i++) {
+                    System.out.println((i + 1) + ") " + acciones.get(i));
+                }
+                System.out.print("Elige una acción: ");
+                try {
+                    int op = Integer.parseInt(entrada.nextLine().trim());
+                    servicio.ejecutarAccion(juego, apuesta, acciones.get(op - 1));
+                } catch (NumberFormatException | IndexOutOfBoundsException e) {
                     System.out.println("Opción no válida.");
                 }
             }
@@ -45,6 +79,5 @@ public class Main {
             System.out.print("\n¿Otra ronda? [s/n]: ");
             seguir = entrada.nextLine().trim().equalsIgnoreCase("s");
         }
-        System.out.println("¡Hasta luego!");
     }
 }
