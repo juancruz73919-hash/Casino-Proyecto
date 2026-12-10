@@ -1,6 +1,0 @@
-target/
-out/
-*.class
-.idea/
-.vscode/
-*.iml
