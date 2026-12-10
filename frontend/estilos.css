@@ -1,0 +1,36 @@
+/* Cambia los colores aquí */
+:root {
+  --fondo: #0b3d2e;
+  --panel: #0f5132;
+  --texto: #f4f1e8;
+  --acento: #f2c14e;
+  --gana: #2e9e5b;
+  --pierde: #b3382c;
+  --empate: #6b7280;
+  --carta: #fffdf7;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+.barra { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 20px; background: var(--panel); }
+.barra h1 { margin: 0; font-size: 1.3rem; }
+.etiqueta { background: var(--acento); color: #222; border-radius: 6px; padding: 2px 8px; margin-right: 10px; font-size: .8rem; font-weight: 700; }
+main { max-width: 800px; margin: 0 auto; padding: 20px; }
+button { background: var(--acento); color: #222; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .5; cursor: wait; }
+button.secundario { background: transparent; color: var(--texto); border: 1px solid var(--texto); }
+input { padding: 10px; border-radius: 8px; border: 0; font-size: 1rem; width: 120px; }
+.juegos { display: flex; gap: 12px; flex-wrap: wrap; }
+.juegos button { padding: 24px 32px; font-size: 1.1rem; }
+.error { background: var(--pierde); padding: 10px 14px; border-radius: 8px; }
+.apuesta, .acciones { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+.mano h3 { margin: 12px 0 6px; }
+.cartas { display: flex; gap: 8px; flex-wrap: wrap; }
+.carta { width: 62px; height: 88px; background: var(--carta); color: #111; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 700; }
+.carta.roja { color: #c0392b; }
+.carta.oculta { background: repeating-linear-gradient(45deg, #1d4ed8, #1d4ed8 6px, #1e40af 6px, #1e40af 12px); color: #fff; }
+.dado { width: 56px; height: 56px; background: var(--carta); color: #111; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; font-weight: 700; }
+.texto-estado { white-space: pre-wrap; background: rgba(0,0,0,.25); padding: 12px; border-radius: 8px; }
+.resultado { padding: 12px 16px; border-radius: 8px; margin: 12px 0; font-weight: 700; }
+.resultado.gana { background: var(--gana); }
+.resultado.pierde { background: var(--pierde); }
+.resultado.empate { background: var(--empate); }

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Casino Virtual</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <h1>🎰 Casino Virtual</h1>
+    <div>
+      <span id="rol" class="etiqueta"></span>
+      Saldo: <strong id="saldo">–</strong> <span id="moneda"></span>
+    </div>
+  </header>
+
+  <main>
+    <p id="error" class="error" hidden></p>
+
+    <section id="lobby">
+      <h2>Elige un juego</h2>
+      <div id="juegos" class="juegos"></div>
+    </section>
+
+    <section id="mesa" hidden>
+      <button id="volver" class="secundario">← Lobby</button>
+      <h2 id="titulo"></h2>
+      <div id="tablero"></div>
+      <div id="resultado" class="resultado" hidden></div>
+      <div id="acciones" class="acciones"></div>
+      <form id="apuesta" class="apuesta">
+        <label for="monto">Apuesta</label>
+        <input id="monto" type="number" step="1" required>
+        <button type="submit">Apostar</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
