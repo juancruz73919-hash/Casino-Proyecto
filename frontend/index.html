@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Casino Virtual</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <section id="portada" class="portada">
+    <div class="portada-marco" aria-hidden="true">
+      <span class="palo p1">♠</span><span class="palo p2">♥</span>
+      <span class="palo p3">♦</span><span class="palo p4">♣</span>
+    </div>
+    <div class="portada-centro">
+      <h1 class="portada-titulo">Casino Virtual</h1>
+      <div class="regla" aria-hidden="true"><span>◆</span></div>
+      <p class="portada-texto">Elige tu mesa y juega con fichas virtuales. Todo el ambiente de un casino, sin arriesgar dinero real.</p>
+      <button id="entrar" class="entrar" disabled>Entrar al casino</button>
+    </div>
+  </section>
+
+  <header id="barra" class="barra" hidden>
+    <button id="inicio" class="marca" type="button">Casino Virtual</button>
+    <div class="cuenta">
+      <span id="rol" class="etiqueta"></span>
+      <span class="saldo-caja">Saldo <strong id="saldo">–</strong> <span id="moneda"></span></span>
+    </div>
+  </header>
+
+  <main id="principal" hidden>
+    <section id="lobby" hidden>
+      <h2 class="titulo-seccion">Elige tu mesa</h2>
+      <div id="juegos" class="tarjetas"></div>
+    </section>
+
+    <section id="mesa" hidden>
+      <button id="volver" class="secundario" type="button">← Lobby</button>
+      <div class="fieltro">
+        <h2 id="titulo"></h2>
+        <div id="tablero"></div>
+        <div id="resultado" class="resultado" role="status" hidden></div>
+        <div id="acciones" class="acciones"></div>
+        <form id="apuesta" class="apuesta">
+          <div id="fichas" class="fichas"></div>
+          <label for="monto">Apuesta</label>
+          <input id="monto" type="number" step="1" required>
+          <button type="submit">Apostar</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
