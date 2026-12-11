@@ -3,6 +3,7 @@ package com.casino.juegos;
 import com.casino.aleatorio.GeneradorAleatorio;
 import com.casino.juegos.blackjack.Blackjack;
 import com.casino.juegos.dados.Dados;
+import com.casino.juegos.tragamonedas.Tragamonedas;
 
 /**
  * ÚNICO lugar donde se activan los juegos. Para agregar uno nuevo:
@@ -15,6 +16,7 @@ public final class JuegosDisponibles {
         RegistroJuegos registro = new RegistroJuegos();
         registro.registrar(() -> new Blackjack(generador));
         registro.registrar(() -> new Dados(generador));
+        registro.registrar(() -> new Tragamonedas(generador));
         return registro;
     }
 }
