@@ -3,11 +3,14 @@
   Frontend del casino. Habla con el backend Java por la API:
     GET /api/jugador · GET /api/juegos · POST /api/rondas · POST /api/rondas/{id}/accion
   Para dibujar un juego nuevo: crea una función render(estado, contenedor) y añádela a RENDERIZADORES.
-  Si no existe, se muestra el texto del juego (funciona sin tocar nada).
+  Si necesita una animación, puede devolver una Promise: la pantalla espera a que termine
+  antes de mostrar saldo, botones y resultado. Si no existe, se muestra el texto del juego.
 */
 
 const $ = (id) => document.getElementById(id);
-const sesion = { juego: null, rondaId: null };
+const sesion = { juego: null, rondaId: null, vistas: {} };   // vistas = lo ya dibujado (para animar solo lo nuevo)
+const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let saldoAnterior = null;
 
 function el(etiqueta, clase, texto) {          // crea elementos sin usar innerHTML
   const e = document.createElement(etiqueta);
@@ -32,65 +35,180 @@ async function api(ruta, metodo = "GET", cuerpo = null) {
 }
 
 function mostrarError(msg) { $("error").textContent = msg; $("error").hidden = !msg; }
-function ponerSaldo(n) { $("saldo").textContent = n.toLocaleString("es"); }
 function bloquear(si) { document.querySelectorAll("#mesa button, #mesa input").forEach((b) => (b.disabled = si)); }
+
+function ponerSaldo(n) {
+  const s = $("saldo");
+  s.textContent = n.toLocaleString("es");
+  if (saldoAnterior !== null && n !== saldoAnterior) {
+    s.classList.remove("sube", "baja");
+    void s.offsetWidth;                         // reinicia la animación
+    s.classList.add(n > saldoAnterior ? "sube" : "baja");
+  }
+  saldoAnterior = n;
+}
 
 async function ejecutar(peticion) {            // envuelve cada llamada: bloquea, muestra errores
   mostrarError("");
   bloquear(true);
-  try { dibujarRonda(await peticion()); }
+  try { await dibujarRonda(await peticion()); }
   catch (e) { mostrarError(e.message); }
   finally { bloquear(false); }
 }
 
-/* ---------- Dibujo de cada juego ---------- */
+/* ---------- Piezas reutilizables ---------- */
+// Una fila de piezas (cartas, dados...). Solo las que cambiaron respecto a lo último dibujado llevan animación.
+function fila(clave, titulo, piezas) {
+  const previas = sesion.vistas[clave] || [];
+  const b = el("div", "mano");
+  b.appendChild(el("h3", null, titulo));
+  const f = el("div", "cartas");
+  let orden = 0;
+  piezas.forEach((p, i) => {
+    if (!reducir && previas[i] !== p.dataset.k) {
+      p.classList.add("nueva");
+      p.style.animationDelay = (orden++ * 120) + "ms";
+    }
+    f.appendChild(p);
+  });
+  sesion.vistas[clave] = piezas.map((p) => p.dataset.k);
+  b.appendChild(f);
+  return b;
+}
+
+/* ---------- Blackjack ---------- */
 const SIMBOLOS = { CORAZONES: "♥", DIAMANTES: "♦", TREBOLES: "♣", PICAS: "♠" };
 const VALORES = { DOS: "2", TRES: "3", CUATRO: "4", CINCO: "5", SEIS: "6", SIETE: "7", OCHO: "8", NUEVE: "9", DIEZ: "10", J: "J", Q: "Q", K: "K", AS: "A" };
 
 function carta(c) {
-  if (c.oculta) return el("div", "carta oculta", "?");
+  if (c.oculta) {
+    const o = el("div", "carta oculta");
+    o.dataset.k = "oculta";
+    o.setAttribute("role", "img");
+    o.setAttribute("aria-label", "Carta oculta");
+    return o;
+  }
   const roja = c.palo === "CORAZONES" || c.palo === "DIAMANTES";
-  return el("div", "carta" + (roja ? " roja" : ""), VALORES[c.valor] + SIMBOLOS[c.palo]);
-}
-
-function fila(titulo, piezas) {
-  const b = el("div", "mano");
-  b.appendChild(el("h3", null, titulo));
-  const f = el("div", "cartas");
-  piezas.forEach((p) => f.appendChild(p));
-  b.appendChild(f);
-  return b;
+  const v = VALORES[c.valor], s = SIMBOLOS[c.palo];
+  const d = el("div", "carta" + (roja ? " roja" : ""));
+  d.dataset.k = c.valor + c.palo;
+  d.setAttribute("role", "img");
+  d.setAttribute("aria-label", v + " de " + c.palo.toLowerCase());
+  [false, true].forEach((inv) => {              // esquina arriba-izquierda y abajo-derecha (girada)
+    const esq = el("span", "esq" + (inv ? " inv" : ""));
+    esq.appendChild(el("span", null, v));
+    esq.appendChild(el("span", null, s));
+    d.appendChild(esq);
+  });
+  d.appendChild(el("span", "centro", s));
+  return d;
 }
 
 function renderBlackjack(e, cont) {
   const d = e.datos;
   const vc = e.terminada ? " · " + d.valorCrupier : "";
-  cont.appendChild(fila("Crupier" + vc, d.crupier.map(carta)));
-  cont.appendChild(fila("Tú · " + d.valorJugador, d.jugador.map(carta)));
+  cont.appendChild(fila("crupier", "Crupier" + vc, d.crupier.map(carta)));
+  cont.appendChild(fila("jugador", "Tú · " + d.valorJugador, d.jugador.map(carta)));
+}
+
+/* ---------- Dados ---------- */
+const PUNTOS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+
+function dado(n) {
+  const d = el("div", "dado");
+  d.dataset.k = String(n);
+  d.setAttribute("role", "img");
+  d.setAttribute("aria-label", "Dado: " + n);
+  for (let i = 0; i < 9; i++) d.appendChild(el("i", PUNTOS[n].includes(i) ? null : "off"));
+  return d;
 }
 
 function renderDados(e, cont) {
   const d = e.datos;
   if (!d.jugador) return renderGenerico(e, cont);
-  const dado = (n) => el("div", "dado", String(n));
-  cont.appendChild(fila("Tú · " + d.totalJugador, d.jugador.map(dado)));
-  cont.appendChild(fila("Casa · " + d.totalCasa, d.casa.map(dado)));
+  cont.appendChild(fila("jugador", "Tú · " + d.totalJugador, d.jugador.map(dado)));
+  cont.appendChild(fila("casa", "Casa · " + d.totalCasa, d.casa.map(dado)));
 }
 
+/* ---------- Tragamonedas ---------- */
+const SIMBOLOS_SLOT = { CEREZA: "🍒", LIMON: "🍋", CAMPANA: "🔔", ESTRELLA: "⭐", SIETE: "7" };
+const CLAVES_SLOT = Object.keys(SIMBOLOS_SLOT);
+
+function ponerSimbolo(nodo, clave) {
+  nodo.textContent = SIMBOLOS_SLOT[clave];
+  nodo.dataset.s = clave;
+}
+
+function tablaPagos(pagos) {                    // la tabla viene del backend: así no se repiten los números
+  const ul = el("ul", "pagos");
+  (pagos || []).forEach((p) =>
+    ul.appendChild(el("li", null, p.simbolos.map((s) => SIMBOLOS_SLOT[s]).join(" ") + "  paga ×" + p.paga)));
+  return ul;
+}
+
+function renderTragamonedas(e, cont) {
+  const d = e.datos;
+  const maquina = el("div", "maquina");
+  const carretes = el("div", "carretes");
+  const nodos = [0, 1, 2].map(() => {
+    const n = el("div", "carrete vacio", "?");
+    carretes.appendChild(n);
+    return n;
+  });
+  maquina.appendChild(carretes);
+  cont.appendChild(maquina);
+  cont.appendChild(tablaPagos(d.pagos));
+  if (!d.carretes) return null;                 // aún no se ha girado
+
+  const final = d.carretes;
+  const clave = final.join();
+  const repetido = sesion.vistas.carretes === clave;
+  sesion.vistas.carretes = clave;
+  nodos.forEach((n) => n.classList.remove("vacio"));
+  const cerrar = () => { if (e.resultado && e.resultado.tipo === "GANA") maquina.classList.add("gana"); };
+
+  if (repetido || reducir) {
+    nodos.forEach((n, i) => ponerSimbolo(n, final[i]));
+    cerrar();
+    return null;
+  }
+  // El resultado real ya lo decidió el servidor: esto es solo la animación (Math.random es solo visual).
+  return new Promise((resolver) => {
+    nodos.forEach((n, i) => {
+      n.classList.add("girando");
+      const giro = setInterval(() => ponerSimbolo(n, CLAVES_SLOT[Math.floor(Math.random() * CLAVES_SLOT.length)]), 70);
+      setTimeout(() => {
+        clearInterval(giro);
+        n.classList.remove("girando");
+        ponerSimbolo(n, final[i]);
+        n.classList.add("para");
+        if (i === nodos.length - 1) { cerrar(); resolver(); }
+      }, 900 + i * 450);
+    });
+  });
+}
+
+/* ---------- Genérico y registro de juegos ---------- */
 function renderGenerico(e, cont) { cont.appendChild(el("pre", "texto-estado", e.texto)); }
 
-const RENDERIZADORES = { blackjack: renderBlackjack, dados: renderDados };
+const RENDERIZADORES = { blackjack: renderBlackjack, dados: renderDados, tragamonedas: renderTragamonedas };
+const ICONOS = { blackjack: "♠", dados: "⚄", tragamonedas: "🎰" };
 
 /* ---------- Estado de la pantalla ---------- */
-function dibujarRonda(r) {
+async function dibujarRonda(r) {
+  if (r.rondaId !== sesion.rondaId) sesion.vistas = {};   // ronda nueva: todo se anima
   sesion.rondaId = r.rondaId;
-  ponerSaldo(r.saldo);
   const e = r.estado;
 
   $("tablero").replaceChildren();
-  (RENDERIZADORES[sesion.juego.id] || renderGenerico)(e, $("tablero"));
-
   $("acciones").replaceChildren();
+  $("resultado").hidden = true;
+
+  const espera = (RENDERIZADORES[sesion.juego.id] || renderGenerico)(e, $("tablero"));
+  if (espera) await espera;                    // si el juego anima, esperamos antes de mostrar el resultado
+
+  ponerSaldo(r.saldo);
+
   e.accionesDisponibles.forEach((nombre) => {
     const b = el("button", null, nombre.charAt(0).toUpperCase() + nombre.slice(1));
     b.addEventListener("click", () => ejecutar(() =>
@@ -107,9 +225,25 @@ function dibujarRonda(r) {
   $("apuesta").hidden = !e.terminada;          // la apuesta solo se muestra entre rondas
 }
 
+function crearFichas(jugador) {
+  const cont = $("fichas");
+  cont.replaceChildren();
+  const min = jugador.apuestaMinima, max = jugador.apuestaMaxima;
+  [10, 50, 100, 500, max]
+    .filter((v, i, a) => v >= min && v <= max && a.indexOf(v) === i)
+    .forEach((v) => {
+      const b = el("button", "ficha", String(v));
+      b.type = "button";
+      b.setAttribute("aria-label", "Apostar " + v);
+      b.addEventListener("click", () => { $("monto").value = v; });
+      cont.appendChild(b);
+    });
+}
+
 function abrirJuego(juego, jugador) {
   sesion.juego = juego;
   sesion.rondaId = null;
+  sesion.vistas = {};
   mostrarError("");
   $("lobby").hidden = true;
   $("mesa").hidden = false;
@@ -121,6 +255,7 @@ function abrirJuego(juego, jugador) {
   $("monto").min = jugador.apuestaMinima;
   $("monto").max = jugador.apuestaMaxima;
   if (!$("monto").value) $("monto").value = jugador.apuestaMinima;
+  crearFichas(jugador);
 }
 
 async function iniciar() {
@@ -132,7 +267,9 @@ async function iniciar() {
     ponerSaldo(jugador.saldo);
 
     juegos.forEach((j) => {
-      const b = el("button", null, j.nombre);
+      const b = el("button");
+      b.appendChild(el("span", "icono", ICONOS[j.id] || "♦"));
+      b.appendChild(el("span", "nombre", j.nombre));
       b.addEventListener("click", () => abrirJuego(j, jugador));
       $("juegos").appendChild(b);
     });

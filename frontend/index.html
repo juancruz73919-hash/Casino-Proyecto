@@ -8,15 +8,15 @@
 </head>
 <body>
   <header class="barra">
-    <h1>🎰 Casino Virtual</h1>
-    <div>
+    <h1>Casino Virtual</h1>
+    <div class="cuenta">
       <span id="rol" class="etiqueta"></span>
-      Saldo: <strong id="saldo">–</strong> <span id="moneda"></span>
+      <span class="saldo-caja">Saldo <strong id="saldo">–</strong> <span id="moneda"></span></span>
     </div>
   </header>
 
   <main>
-    <p id="error" class="error" hidden></p>
+    <p id="error" class="error" role="alert" hidden></p>
 
     <section id="lobby">
       <h2>Elige un juego</h2>
@@ -25,15 +25,18 @@
 
     <section id="mesa" hidden>
       <button id="volver" class="secundario">← Lobby</button>
-      <h2 id="titulo"></h2>
-      <div id="tablero"></div>
-      <div id="resultado" class="resultado" hidden></div>
-      <div id="acciones" class="acciones"></div>
-      <form id="apuesta" class="apuesta">
-        <label for="monto">Apuesta</label>
-        <input id="monto" type="number" step="1" required>
-        <button type="submit">Apostar</button>
-      </form>
+      <div class="fieltro">
+        <h2 id="titulo"></h2>
+        <div id="tablero"></div>
+        <div id="resultado" class="resultado" role="status" hidden></div>
+        <div id="acciones" class="acciones"></div>
+        <form id="apuesta" class="apuesta">
+          <div id="fichas" class="fichas"></div>
+          <label for="monto">Apuesta</label>
+          <input id="monto" type="number" step="1" required>
+          <button type="submit">Apostar</button>
+        </form>
+      </div>
     </section>
   </main>
 
