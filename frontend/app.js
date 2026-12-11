@@ -192,7 +192,23 @@ function renderTragamonedas(e, cont) {
 function renderGenerico(e, cont) { cont.appendChild(el("pre", "texto-estado", e.texto)); }
 
 const RENDERIZADORES = { blackjack: renderBlackjack, dados: renderDados, tragamonedas: renderTragamonedas };
-const ICONOS = { blackjack: "♠", dados: "⚄", tragamonedas: "🎰" };
+const ICONOS = { blackjack: "♠", dados: "⚄", tragamonedas: "7" };
+const DESCRIPCIONES = {
+  blackjack: "Acércate a 21 sin pasarte y supera al crupier.",
+  dados: "Dos dados contra la casa: gana el total más alto.",
+  tragamonedas: "Tres carretes y premios por cada combinación.",
+};
+
+/* ---------- Pantallas: portada → lobby → mesa ---------- */
+function irA(pantalla) {
+  $("portada").hidden = pantalla !== "portada";
+  $("barra").hidden = pantalla === "portada";
+  $("principal").hidden = pantalla === "portada";
+  $("lobby").hidden = pantalla !== "lobby";
+  $("mesa").hidden = pantalla !== "mesa";
+  mostrarError("");
+  window.scrollTo(0, 0);
+}
 
 /* ---------- Estado de la pantalla ---------- */
 async function dibujarRonda(r) {
@@ -244,9 +260,7 @@ function abrirJuego(juego, jugador) {
   sesion.juego = juego;
   sesion.rondaId = null;
   sesion.vistas = {};
-  mostrarError("");
-  $("lobby").hidden = true;
-  $("mesa").hidden = false;
+  irA("mesa");
   $("titulo").textContent = juego.nombre;
   $("tablero").replaceChildren();
   $("acciones").replaceChildren();
@@ -267,14 +281,22 @@ async function iniciar() {
     ponerSaldo(jugador.saldo);
 
     juegos.forEach((j) => {
-      const b = el("button");
-      b.appendChild(el("span", "icono", ICONOS[j.id] || "♦"));
+      const b = el("button", "tarjeta");
+      b.type = "button";
+      const medalla = el("span", "medalla");
+      medalla.appendChild(el("span", "icono", ICONOS[j.id] || "♦"));
+      b.appendChild(medalla);
       b.appendChild(el("span", "nombre", j.nombre));
+      b.appendChild(el("span", "descripcion", DESCRIPCIONES[j.id] || "Prueba tu suerte en esta mesa."));
+      b.appendChild(el("span", "jugar", "Jugar"));
       b.addEventListener("click", () => abrirJuego(j, jugador));
       $("juegos").appendChild(b);
     });
 
-    $("volver").addEventListener("click", () => { $("mesa").hidden = true; $("lobby").hidden = false; mostrarError(""); });
+    $("entrar").disabled = false;               // la portada solo deja entrar cuando el servidor respondió
+    $("entrar").addEventListener("click", () => irA("lobby"));
+    $("inicio").addEventListener("click", () => irA("portada"));
+    $("volver").addEventListener("click", () => irA("lobby"));
     $("apuesta").addEventListener("submit", (ev) => {
       ev.preventDefault();
       const monto = Number($("monto").value);

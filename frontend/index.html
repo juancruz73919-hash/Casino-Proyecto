@@ -7,24 +7,38 @@
   <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-  <header class="barra">
-    <h1>Casino Virtual</h1>
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <!-- Pantalla de inicio -->
+  <section id="portada" class="portada">
+    <div class="portada-marco" aria-hidden="true">
+      <span class="palo p1">♠</span><span class="palo p2">♥</span>
+      <span class="palo p3">♦</span><span class="palo p4">♣</span>
+    </div>
+    <div class="portada-centro">
+      <h1 class="portada-titulo">Casino Virtual</h1>
+      <div class="regla" aria-hidden="true"><span>◆</span></div>
+      <p class="portada-texto">Elige tu mesa y juega con fichas virtuales. Todo el ambiente de un casino, sin arriesgar dinero real.</p>
+      <button id="entrar" class="entrar" disabled>Entrar al casino</button>
+    </div>
+  </section>
+
+  <header id="barra" class="barra" hidden>
+    <button id="inicio" class="marca" type="button">Casino Virtual</button>
     <div class="cuenta">
       <span id="rol" class="etiqueta"></span>
       <span class="saldo-caja">Saldo <strong id="saldo">–</strong> <span id="moneda"></span></span>
     </div>
   </header>
 
-  <main>
-    <p id="error" class="error" role="alert" hidden></p>
-
-    <section id="lobby">
-      <h2>Elige un juego</h2>
-      <div id="juegos" class="juegos"></div>
+  <main id="principal" hidden>
+    <section id="lobby" hidden>
+      <h2 class="titulo-seccion">Elige tu mesa</h2>
+      <div id="juegos" class="tarjetas"></div>
     </section>
 
     <section id="mesa" hidden>
-      <button id="volver" class="secundario">← Lobby</button>
+      <button id="volver" class="secundario" type="button">← Lobby</button>
       <div class="fieltro">
         <h2 id="titulo"></h2>
         <div id="tablero"></div>
