@@ -16,7 +16,7 @@
 }
 
 * { box-sizing: border-box; }
-[hidden] { display: none !important; }
+[hidden] { display: none !important; } /* sin esto, display:flex/grid anula el atributo hidden */
 
 body {
   margin: 0;
@@ -28,6 +28,7 @@ body {
 
 h1, h2, h3 { font-family: var(--serif); }
 
+/* ---------- Botones e inputs ---------- */
 button {
   background: linear-gradient(#f0d58c, #d9b45a 60%, #b8923a);
   color: var(--tinta);
@@ -49,6 +50,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--oro-claro);
   padding: 10px 16px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
 }
 
+/* ---------- Pantalla de inicio ---------- */
 .portada {
   position: relative; min-height: 100vh;
   display: grid; place-items: center; padding: 56px 28px; text-align: center;
@@ -76,12 +78,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--oro-claro);
 .entrar { margin-top: 32px; padding: 15px 44px; font-family: var(--serif); font-size: 1.2rem; letter-spacing: .04em; box-shadow: 0 3px 0 var(--oro-oscuro), 0 10px 26px rgba(0, 0, 0, .45); }
 .entrar:disabled { cursor: default; }
 
+/* Única animación automática de la página: la entrada de la portada */
 .portada-centro > * { animation: entrada .9s ease-out backwards; }
 .portada-centro > :nth-child(2) { animation-delay: .25s; }
 .portada-centro > :nth-child(3) { animation-delay: .5s; }
 .portada-centro > :nth-child(4) { animation-delay: .75s; }
 @keyframes entrada { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
+/* ---------- Barra superior ---------- */
 .barra {
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
   padding: 10px 22px;
@@ -101,6 +105,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--oro-claro);
 
 main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
 
+/* ---------- Lobby: tarjetas ---------- */
 .titulo-seccion { margin: 8px 0 0; text-align: center; font-size: 2.2rem; font-weight: 700; color: var(--oro); }
 .titulo-seccion::after { content: ""; display: block; width: 72px; height: 1px; margin: 14px auto 0; background: var(--oro); }
 .tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px; margin-top: 30px; }
@@ -130,6 +135,7 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
 .tarjeta .jugar { margin-top: auto; padding: 6px 26px; border: 1px solid var(--oro); border-radius: 999px; color: var(--oro-claro); font-weight: 600; transition: background .18s, color .18s; }
 .tarjeta:hover .jugar { background: var(--oro); color: var(--tinta); }
 
+/* ---------- Mesa ---------- */
 .fieltro {
   padding: 22px 24px 8px;
   border-radius: 24px;
@@ -143,6 +149,7 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
 .acciones { justify-content: center; }
 .apuesta { border-top: 1px solid rgba(217, 180, 90, .35); padding-top: 16px; }
 
+/* Fichas de apuesta rápida */
 .fichas { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
 .ficha {
   width: 54px; height: 54px; border-radius: 50%; padding: 0;
@@ -156,6 +163,7 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
 .ficha:nth-child(4) { background: var(--vino); }
 .ficha:nth-child(5) { background: var(--oro-oscuro); }
 
+/* ---------- Cartas ---------- */
 .mano h3 { margin: 12px 0 6px; font-weight: 600; }
 .cartas { display: flex; gap: 10px; flex-wrap: wrap; min-height: 102px; }
 .carta {
@@ -169,14 +177,19 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
 .carta .esq.inv { top: auto; left: auto; bottom: 5px; right: 7px; transform: rotate(180deg); }
 .carta .centro { font-size: 2.4rem; }
 .carta.roja { color: var(--carmesi); }
-.carta.oculta { border: 3px solid var(--oro); background: repeating-linear-gradient(45deg, #4a1d78 0 6px, #2a0f47 6px 12px); }
+.carta.oculta {
+  border: 3px solid var(--oro);
+  background: repeating-linear-gradient(45deg, #4a1d78 0 6px, #2a0f47 6px 12px);
+}
 
+/* Animación de repartir: solo las piezas nuevas llevan la clase "nueva" */
 .nueva { animation: repartir .38s ease-out backwards; }
 @keyframes repartir {
   from { opacity: 0; transform: translate(60px, -70px) rotate(14deg) scale(.9); }
-  to { opacity: 1; transform: none; }
+  to   { opacity: 1; transform: none; }
 }
 
+/* ---------- Dados ---------- */
 .dado {
   width: 62px; height: 62px; padding: 9px;
   display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
@@ -188,10 +201,11 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
 .dado.nueva { animation-name: rodar; animation-duration: .5s; }
 @keyframes rodar {
   from { opacity: 0; transform: translateY(-46px) rotate(-220deg); }
-  70% { opacity: 1; transform: translateY(4px) rotate(8deg); }
-  to { opacity: 1; transform: none; }
+  70%  { opacity: 1; transform: translateY(4px) rotate(8deg); }
+  to   { opacity: 1; transform: none; }
 }
 
+/* ---------- Tragamonedas ---------- */
 .maquina {
   max-width: 400px; margin: 10px auto 0; padding: 18px;
   background: linear-gradient(#8a1634, #4d0c1f);
@@ -216,6 +230,7 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
 .pagos { list-style: none; margin: 14px auto 0; padding: 0; max-width: 400px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 4px 16px; font-size: .9rem; opacity: .85; }
 .pagos li { white-space: nowrap; }
 
+/* ---------- Resultado y texto genérico ---------- */
 .texto-estado { white-space: pre-wrap; background: rgba(0, 0, 0, .3); padding: 12px; border-radius: 8px; }
 .resultado { padding: 12px 16px; border-radius: 8px; margin: 14px 0; font-weight: 700; text-align: center; border: 1px solid transparent; animation: aparecer .3s ease-out; }
 .resultado.gana { background: linear-gradient(#f0d58c, #d9b45a); color: var(--tinta); border-color: var(--oro-claro); }
@@ -234,4 +249,151 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
   .nueva, .dado.nueva, .carrete.para, .resultado, #saldo.sube, #saldo.baja, .portada-centro > * { animation: none; }
   .tarjeta, .tarjeta .jugar { transition: none; }
   .tarjeta:hover { transform: none; }
+}
+
+/* ---------- Ruleta de premios ---------- */
+.rueda { position: relative; width: min(300px, 80vw); margin: 18px auto 6px; }
+.rueda-giro { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .55)); }
+.casilla { stroke: var(--oro-oscuro); stroke-width: .6; }
+.casilla.gana   { fill: var(--oro); }
+.casilla.neutra { fill: var(--morado); }
+.casilla.pierde { fill: var(--vino); }
+.casilla.todo   { fill: #3a0a18; }
+.casilla-texto { font-family: var(--serif); font-weight: 700; font-size: 10px; fill: var(--marfil); }
+.casilla-texto.gana { fill: var(--tinta); }
+.rueda-borde { fill: none; stroke: var(--oro); stroke-width: 3; }
+.rueda-centro { fill: var(--oro); stroke: var(--oro-oscuro); stroke-width: 2; }
+.puntero {
+  position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+  width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 24px solid var(--oro-claro);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6));
+}
+.leyenda { max-width: 440px; }
+.punto { display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; border: 1px solid var(--oro-oscuro); }
+.punto.gana { background: var(--oro); }
+.punto.neutra { background: var(--morado); }
+.punto.pierde { background: var(--vino); }
+.punto.todo { background: #3a0a18; }
+
+/* ---------- Carrera de caballos ---------- */
+.pista { display: grid; gap: 8px; margin: 14px 0 4px; }
+.carril { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: rgba(0, 0, 0, .28); border: 1px solid transparent; border-radius: 10px; }
+.carril.elegido { border-color: var(--oro); }
+.carril.ganador { background: rgba(217, 180, 90, .22); }
+.carril-nombre { flex: none; width: 84px; font-family: var(--serif); font-weight: 700; }
+.carril-nombre.rojo { color: #ff7088; }
+.carril-nombre.azul { color: #7aa8ff; }
+.carril-nombre.verde { color: #62d68f; }
+.carril-nombre.morado { color: #c9a2ff; }
+.via { position: relative; flex: 1; height: 46px; }
+.via::before { content: ""; position: absolute; left: 0; right: 14px; top: 50%; border-top: 1px dashed rgba(248, 242, 230, .25); }
+.meta { position: absolute; right: 0; top: 0; bottom: 0; width: 10px; background: repeating-conic-gradient(var(--marfil) 0 25%, var(--tinta) 0 50%) 0 0 / 10px 10px; border-radius: 2px; }
+.caballo {
+  position: absolute; top: 0; left: calc((100% - 52px) * var(--p, 0));
+  font-size: 2.3rem; line-height: 46px;
+  transform: scaleX(-1);                        /* el caballo mira hacia la meta (derecha) */
+  transition: left .16s linear;
+  text-shadow: 0 0 1px #000, 0 2px 5px rgba(0, 0, 0, .7);
+}
+.caballo.rojo { color: #e8445f; }
+.caballo.azul { color: #4f8cff; }
+.caballo.verde { color: #3fbf6e; }
+.caballo.morado { color: #b98aff; }
+
+/* Botones de elección de caballo: cada acción lleva su color */
+.acciones button[data-accion="rojo"]   { background: #c8283f; color: #fff; box-shadow: 0 2px 0 #7d1226; }
+.acciones button[data-accion="azul"]   { background: #2f6fdc; color: #fff; box-shadow: 0 2px 0 #1b3f82; }
+.acciones button[data-accion="verde"]  { background: #2a9d5c; color: #fff; box-shadow: 0 2px 0 #175c36; }
+.acciones button[data-accion="morado"] { background: #8a4fd1; color: #fff; box-shadow: 0 2px 0 #51297f; }
+.acciones button[data-accion="rojo"], .acciones button[data-accion="azul"],
+.acciones button[data-accion="verde"], .acciones button[data-accion="morado"] { min-width: 96px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .caballo { transition: none; }
+  .rueda-giro { transition: none !important; }
+}
+
+/* ---------- Estilos comunes de las nuevas mesas ---------- */
+.inactivo { opacity: .45; cursor: not-allowed; }
+.casilla.rojo  { fill: var(--carmesi); }
+.casilla.negro { fill: #14081f; }
+.casilla.verde { fill: #1f6e46; }
+.rueda-giro.fino .casilla-texto { font-size: 6.4px; }
+.rueda-giro.fino .casilla { stroke-width: .4; }
+
+/* ---------- Ruleta europea ---------- */
+.controles-ruleta { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; margin: 12px 0 4px; }
+.resumen-apuesta { margin: 0; font-family: var(--serif); font-size: 1.1rem; }
+.girar { padding: 10px 34px; font-family: var(--serif); font-size: 1.1rem; }
+.tapete-caja { overflow-x: auto; margin: 10px 0 4px; padding-bottom: 6px; }
+.tapete { display: grid; grid-template-columns: 40px repeat(12, minmax(34px, 1fr)) 46px; gap: 3px; min-width: 560px; }
+.celda {
+  padding: 9px 2px; border: 1px solid rgba(217, 180, 90, .55); border-radius: 5px; box-shadow: none;
+  font-family: var(--serif); font-size: .95rem; font-weight: 700; color: var(--marfil); background: var(--ciruela);
+}
+.celda.rojo  { background: var(--carmesi); }
+.celda.negro { background: #14081f; }
+.celda.verde { background: #1f6e46; }
+.celda.fuera { background: rgba(0, 0, 0, .3); font-size: .85rem; }
+.celda.sel   { outline: 3px solid var(--oro-claro); outline-offset: -3px; }
+.celda.salio { animation: salio 1s ease-out 3; background: var(--oro); color: var(--tinta); }
+@keyframes salio { 50% { box-shadow: 0 0 14px 3px var(--oro-claro); } }
+
+/* ---------- Cohete ---------- */
+.cohete { max-width: 520px; margin: 6px auto 0; text-align: center; }
+.cohete-marcador { font-family: var(--serif); font-size: clamp(2.6rem, 9vw, 3.6rem); font-weight: 700; line-height: 1.1; color: var(--oro-claro); }
+.cohete-marcador.cobrado { color: #fff3c9; }
+.cohete-marcador.estallo { color: #ff7088; }
+.cohete-grafico { display: block; width: 100%; height: auto; margin-top: 6px; background: rgba(0, 0, 0, .3); border: 1px solid rgba(217, 180, 90, .35); border-radius: 12px; }
+.cohete-ejes { stroke: var(--oro-oscuro); stroke-width: 1; }
+.cohete-guia { stroke: rgba(248, 242, 230, .12); stroke-width: .6; }
+.cohete-eje-texto { fill: rgba(248, 242, 230, .55); font-size: 7.5px; }
+.cohete-curva { stroke: var(--oro-claro); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.cohete-futuro { stroke: rgba(248, 242, 230, .4); stroke-width: 1.6; stroke-dasharray: 4 4; }
+.nave-cuerpo { fill: var(--marfil); }
+.nave-aleta { fill: var(--carmesi); }
+.nave-llama { fill: var(--oro); }
+.explosion { fill: #ff7088; stroke: var(--oro-claro); stroke-width: 1; }
+.explosion.fantasma { fill: none; stroke: #ff7088; stroke-width: 1.2; opacity: .8; }
+.cohete-estado { min-height: 1.6em; margin: 6px 0 2px; opacity: .85; }
+.cohete-controles { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 10px 0 4px; }
+.retirar { min-width: 190px; padding: 13px 30px; font-family: var(--serif); font-size: 1.2rem; }
+.cohete-auto { display: flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: .9rem; }
+.cohete-auto input { width: 86px; padding: 8px; }
+
+/* ---------- Raspa y gana ---------- */
+.mostrador { flex-basis: 100%; text-align: center; }
+.mostrador h3 { margin: 6px 0 12px; font-weight: 600; }
+.cartones { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.carton {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px;
+  color: var(--tinta); border: 2px solid var(--marfil); border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, .4);
+}
+.carton.bronce { background: linear-gradient(135deg, #d29b5c, #8a5a2b 55%, #d29b5c); }
+.carton.plata  { background: linear-gradient(135deg, #e6e9ef, #8f96a6 55%, #e6e9ef); }
+.carton.oro    { background: linear-gradient(135deg, #f6dd9a, #b8923a 55%, #f6dd9a); }
+.carton-nombre { font-family: var(--serif); font-size: 1.25rem; }
+.carton-precio { font-size: 1.05rem; }
+.carton-texto { font-size: .8rem; font-weight: 500; opacity: .8; }
+
+.raspa { max-width: 360px; margin: 8px auto 0; padding: 14px; border-radius: 16px; border: 3px solid var(--oro); background: linear-gradient(160deg, #3a1560, #230d3d); text-align: center; }
+.raspa.bronce { border-color: #d29b5c; }
+.raspa.plata  { border-color: #dfe3ea; }
+.raspa-titulo { margin-bottom: 10px; font-family: var(--serif); font-size: 1.3rem; font-weight: 700; color: var(--oro-claro); }
+.raspa-marco { position: relative; aspect-ratio: 3 / 2; }
+.raspa-rejilla { display: grid; grid-template: repeat(2, 1fr) / repeat(3, 1fr); gap: 6px; height: 100%; }
+.raspa-celda { display: grid; place-items: center; background: var(--marfil); color: var(--tinta); border-radius: 8px; font-family: var(--serif); font-size: 1.7rem; font-weight: 700; }
+.raspa.cubierta .raspa-celda { color: #b9aebf; }
+.raspa-celda.premio { background: var(--oro-claro); box-shadow: 0 0 0 3px var(--oro); }
+.raspa-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; touch-action: none; cursor: crosshair; }
+.raspa-lienzo.desvanecer { opacity: 0; transition: opacity .45s; }
+.raspa .secundario { margin: 12px 0 0; }
+
+@media (max-width: 480px) {
+  .raspa-celda { font-size: 1.3rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celda.salio { animation: none; }
+  .raspa-lienzo.desvanecer { transition: none; }
 }
