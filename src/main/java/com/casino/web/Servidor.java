@@ -9,7 +9,7 @@ import com.casino.servicios.ApuestaService;
 import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
-import java.net.InetAddress;
+import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,12 +20,50 @@ import java.util.concurrent.Executors;
  * Opcional: primer argumento = carpeta del frontend, segundo = puerto.
  */
 public class Servidor {
-    // Versión 1.0.0: un jugador fijo. Cambiar a Rol.JUGADOR para probar con saldo real.
-    private static final Rol ROL_JUGADOR = Rol.ADMIN;
+    private static final Rol ROL_JUGADOR = Rol.JUGADOR;
+    private static final int PUERTO_POR_DEFECTO = 8080;
 
     public static void main(String[] args) throws IOException {
-        int puerto = args.length > 1 ? Integer.parseInt(args[1]) : 8080;
-        Path frontend = args.length > 0 ? Path.of(args[0]) : buscarFrontend();
+        int puerto = PUERTO_POR_DEFECTO;
+        if (args.length > 1) {
+            try {
+                puerto = Integer.parseInt(args[1]);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("El puerto debe ser un número entero");
+            }
+            if (puerto < 1 || puerto > 65535) {
+                throw new IllegalArgumentException("El puerto debe estar entre 1 y 65535");
+            }
+        }
+
+        Path frontend = null;
+        if (args.length > 0) {
+            frontend = Path.of(args[0]).toAbsolutePath().normalize();
+        } else {
+            try {
+                Path ubicacionClases = Path.of(Servidor.class.getProtectionDomain()
+                        .getCodeSource().getLocation().toURI());
+                for (Path directorio = ubicacionClases; directorio != null; directorio = directorio.getParent()) {
+                    Path candidato = directorio.resolve("frontend");
+                    if (Files.isDirectory(candidato)) {
+                        frontend = candidato;
+                        break;
+                    }
+                }
+            } catch (java.net.URISyntaxException e) {
+                throw new IOException("No se pudo determinar la ubicación del servidor", e);
+            }
+        }
+        if (frontend == null) {
+            Path directorio = Path.of("").toAbsolutePath();
+            for (int i = 0; i < 5 && directorio != null; i++, directorio = directorio.getParent()) {
+                Path candidato = directorio.resolve("frontend");
+                if (Files.isDirectory(candidato)) {
+                    frontend = candidato;
+                    break;
+                }
+            }
+        }
         if (frontend == null || !Files.isDirectory(frontend)) {
             System.err.println("No encuentro la carpeta 'frontend'. Ejecuta desde la raíz del proyecto o pásala como primer argumento.");
             System.exit(1);
@@ -35,21 +73,18 @@ public class Servidor {
         RegistroJuegos registro = JuegosDisponibles.crear(new GeneradorReal());
         ApuestaService servicio = new ApuestaService(registro);
 
-        // Solo escucha en esta computadora (localhost), no en la red.
-        HttpServer http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), puerto), 0);
+        // Escucha solo en esta computadora. Usar IPv4 evita diferencias entre localhost y IPv6.
+        HttpServer http;
+        try {
+            http = HttpServer.create(new InetSocketAddress("127.0.0.1", puerto), 0);
+        } catch (BindException e) {
+            throw new IOException("El puerto " + puerto + " ya está ocupado. Cierra el servidor anterior o usa otro puerto.", e);
+        }
         http.createContext("/api", new ApiHandler(jugador, registro, servicio));
         http.createContext("/", new ArchivosEstaticos(frontend));
         http.setExecutor(Executors.newFixedThreadPool(8));
         http.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> http.stop(0)));
         System.out.println("Casino listo en http://localhost:" + puerto + "  (frontend: " + frontend.toAbsolutePath() + ")");
-    }
-
-    /** Busca frontend/ en la carpeta actual y en las de arriba. */
-    private static Path buscarFrontend() {
-        Path p = Path.of("").toAbsolutePath();
-        for (int i = 0; i < 5 && p != null; i++, p = p.getParent()) {
-            if (Files.isDirectory(p.resolve("frontend"))) return p.resolve("frontend");
-        }
-        return null;
     }
 }

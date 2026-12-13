@@ -13,37 +13,53 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Raspa y gana. Hay tres cartones y el que compras lo decide lo que pagas (la apuesta):
+ * Raspa y gana. Tres cartones: Papel, Plata y Oro. Cada uno cuesta PASO_PRECIO más que el anterior
+ * (500, 1000 y 1500 con los valores actuales) y el que recibes lo decide lo que pagas.
  *
- *   Bronce  desde 20   ·  Plata  desde 100   ·  Oro  desde 500
+ * El cartón tiene 9 casillas con figuras. Si juntas TRES FIGURAS IGUALES ganas el premio de esa figura
+ * (un multiplicador de lo que pagaste); si no, pierdes todo lo pagado. Cuanto más caro el cartón,
+ * mayores los premios y mejor el retorno. Una sola acción: "raspar".
  *
- * Cuanto más caro el cartón, mayores los premios (y mejor retorno), pero siempre existe la
- * posibilidad de que no salga nada. El premio es un multiplicador de lo pagado.
- * Cada cartón tiene 6 casillas; ganas si aparecen TRES iguales. Una sola acción: "raspar".
+ * El resultado lo decide el servidor al pedir el cartón; el frontend solo deja que el jugador
+ * lo vaya descubriendo con el mouse. Retornos teóricos: Papel 90%, Plata 93%, Oro 96%.
  *
- * Probabilidades en diezmilésimas (de 10 000 cartones, cuántos dan cada premio); lo que falta
- * hasta 10 000 es "no sale nada". Retornos teóricos: Bronce 90%, Plata 93%, Oro 96%.
  * Si cambias los precios, cámbialos también en RASPA_NIVELES de app.js.
  */
 public class Raspa implements Juego {
     public static final String RASPAR = "raspar";
 
+    private static final long PRECIO_BASE = 500;
+    private static final long PASO_PRECIO = 500;
     private static final int TOTAL = 10_000;
-    private static final int CASILLAS = 6;
+    private static final int CASILLAS = 9;
 
+    /** De menos a más valiosa. Los premios y pesos de cada Nivel van en este mismo orden. */
+    private enum Figura {
+        TREBOL("tréboles"), CORAZON("corazones"), DIAMANTE("diamantes"),
+        ESTRELLA("estrellas"), CORONA("coronas"), SIETE("sietes");
+
+        final String plural;
+
+        Figura(String plural) { this.plural = plural; }
+    }
+
+    /**
+     * multiplicadores[i] es lo que paga un trío de Figura.values()[i];
+     * pesos[i] es cuántos cartones de cada 10 000 dan ese premio (el resto no da nada).
+     */
     private record Nivel(String id, String nombre, long precio, int[] multiplicadores, int[] pesos) {}
 
-    private static final Nivel BRONCE = new Nivel("bronce", "Bronce", 20,
-            new int[]{1, 2, 3, 5, 10},
-            new int[]{2200, 1100, 700, 400, 50});
-    private static final Nivel PLATA = new Nivel("plata", "Plata", 100,
-            new int[]{1, 2, 5, 10, 25},
-            new int[]{1900, 1200, 500, 200, 20});
-    private static final Nivel ORO = new Nivel("oro", "Oro", 500,
-            new int[]{1, 2, 5, 10, 50, 100},
-            new int[]{1050, 800, 450, 220, 40, 5});
+    private static final Nivel PAPEL = new Nivel("papel", "Papel", PRECIO_BASE,
+            new int[]{2, 3, 5, 10, 25, 50},
+            new int[]{1500, 800, 450, 120, 4, 1});
+    private static final Nivel PLATA = new Nivel("plata", "Plata", PRECIO_BASE + PASO_PRECIO,
+            new int[]{2, 3, 5, 10, 50, 100},
+            new int[]{1400, 700, 400, 100, 12, 8});
+    private static final Nivel ORO = new Nivel("oro", "Oro", PRECIO_BASE + 2 * PASO_PRECIO,
+            new int[]{2, 3, 5, 10, 100, 250},
+            new int[]{1325, 650, 380, 110, 10, 4});
 
-    private static final Nivel[] NIVELES = {BRONCE, PLATA, ORO};
+    private static final Nivel[] NIVELES = {PAPEL, PLATA, ORO};
 
     private final GeneradorAleatorio generador;
 
@@ -51,8 +67,8 @@ public class Raspa implements Juego {
     private Nivel nivel;
     private boolean terminada = true;
     private ResultadoJuego resultado;
-    private List<Integer> casillas; // null hasta que se raspa
-    private Integer premio;         // multiplicador ganador, null si no hay premio
+    private List<Figura> casillas; // null hasta que se pide el cartón
+    private Figura premiada;       // figura del trío ganador, null si no hay premio
 
     public Raspa(GeneradorAleatorio generador) {
         this.generador = generador;
@@ -70,16 +86,16 @@ public class Raspa implements Juego {
         this.nivel = nivelPara(apuesta.monto());
         this.resultado = null;
         this.casillas = null;
-        this.premio = null;
+        this.premiada = null;
         this.terminada = false;
     }
 
-    /** El cartón más caro que alcanza con lo pagado (si pagas menos que el Bronce, recibes un Bronce). */
+    /** El cartón más caro que alcanza con lo pagado (si pagas menos que el Papel, recibes un Papel). */
     private static Nivel nivelPara(long monto) {
         for (int i = NIVELES.length - 1; i >= 0; i--) {
             if (monto >= NIVELES[i].precio()) return NIVELES[i];
         }
-        return BRONCE;
+        return PAPEL;
     }
 
     @Override
@@ -90,54 +106,57 @@ public class Raspa implements Juego {
         if (!RASPAR.equals(accion.nombre())) {
             throw new IllegalArgumentException("Acción no válida en el raspa y gana: " + accion.nombre());
         }
-        premio = sortearPremio();
-        casillas = generarCasillas(premio);
+        premiada = sortearFigura();
+        casillas = generarCasillas(premiada);
 
-        long monto = apuesta.monto();
-        if (premio == null) {
-            resultado = new ResultadoJuego(ResultadoJuego.Tipo.PIERDE, 0, "Sin premio. ¡Sigue intentando!");
-        } else if (premio == 1) {
-            resultado = new ResultadoJuego(ResultadoJuego.Tipo.EMPATE, monto, "Tres ×1: recuperas lo que pagaste.");
+        if (premiada == null) {
+            resultado = new ResultadoJuego(ResultadoJuego.Tipo.PIERDE, 0,
+                    "Sin premio: no hay tres figuras iguales. Pierdes lo que pagaste.");
         } else {
-            resultado = new ResultadoJuego(ResultadoJuego.Tipo.GANA, monto * premio,
-                    "¡Tres ×" + premio + "! Ganas " + premio + " veces lo que pagaste.");
+            int multiplicador = multiplicadorDe(premiada);
+            resultado = new ResultadoJuego(ResultadoJuego.Tipo.GANA, apuesta.monto() * multiplicador,
+                    "¡Tres " + premiada.plural + "! Ganas ×" + multiplicador + " lo que pagaste.");
         }
         terminada = true;
     }
 
-    private Integer sortearPremio() {
+    private int multiplicadorDe(Figura figura) {
+        return nivel.multiplicadores()[figura.ordinal()];
+    }
+
+    /** La figura del trío ganador, o null si el cartón no tiene premio. */
+    private Figura sortearFigura() {
         int tirada = generador.siguienteEntero(TOTAL);
         int acumulado = 0;
-        for (int i = 0; i < nivel.multiplicadores().length; i++) {
+        Figura[] figuras = Figura.values();
+        for (int i = 0; i < figuras.length; i++) {
             acumulado += nivel.pesos()[i];
-            if (tirada < acumulado) return nivel.multiplicadores()[i];
+            if (tirada < acumulado) return figuras[i];
         }
-        return null; // no sale nada
+        return null;
     }
 
     /**
-     * Rellena las 6 casillas. Con premio: tres casillas con ese valor y el resto sin formar otro
-     * trío. Sin premio: ningún valor aparece más de dos veces (quedan pares, para dar emoción).
+     * Rellena las 9 casillas. Con premio: tres de la figura ganadora y el resto sin formar otro trío.
+     * Sin premio: ninguna figura aparece más de dos veces (quedan pares, para dar emoción).
      */
-    private List<Integer> generarCasillas(Integer ganador) {
-        int[] valores = nivel.multiplicadores();
-        int[] usos = new int[valores.length];
-        List<Integer> lista = new ArrayList<>();
-        if (ganador != null) {
-            for (int i = 0; i < valores.length; i++) {
-                if (valores[i] == ganador) usos[i] = 3;
-            }
-            for (int k = 0; k < 3; k++) lista.add(ganador);
+    private List<Figura> generarCasillas(Figura ganadora) {
+        Figura[] figuras = Figura.values();
+        int[] usos = new int[figuras.length];
+        List<Figura> lista = new ArrayList<>();
+        if (ganadora != null) {
+            usos[ganadora.ordinal()] = 3;
+            for (int k = 0; k < 3; k++) lista.add(ganadora);
         }
         while (lista.size() < CASILLAS) {
-            int i = generador.siguienteEntero(valores.length);
-            if (usos[i] >= 2) continue; // el valor ganador (usos = 3) tampoco se repite
+            int i = generador.siguienteEntero(figuras.length);
+            if (usos[i] >= 2) continue; // la ganadora (usos = 3) tampoco se repite
             usos[i]++;
-            lista.add(valores[i]);
+            lista.add(figuras[i]);
         }
         for (int i = lista.size() - 1; i > 0; i--) { // Fisher-Yates
             int j = generador.siguienteEntero(i + 1);
-            Integer tmp = lista.get(i);
+            Figura tmp = lista.get(i);
             lista.set(i, lista.get(j));
             lista.set(j, tmp);
         }
@@ -153,10 +172,25 @@ public class Raspa implements Juego {
         datos.put("nivel", nivel.id());
         datos.put("nombreNivel", nivel.nombre());
         datos.put("precio", nivel.precio());
+
+        List<Map<String, Object>> premios = new ArrayList<>();
+        for (Figura f : Figura.values()) {
+            Map<String, Object> fila = new LinkedHashMap<>();
+            fila.put("figura", f.name());
+            fila.put("multiplicador", multiplicadorDe(f));
+            premios.add(fila);
+        }
+        datos.put("premios", premios);
+
         String texto = "Cartón " + nivel.nombre() + ": listo para raspar.";
         if (casillas != null) {
-            datos.put("casillas", casillas);
-            if (premio != null) datos.put("premio", premio);
+            List<String> nombres = new ArrayList<>();
+            for (Figura f : casillas) nombres.add(f.name());
+            datos.put("casillas", nombres);
+            if (premiada != null) {
+                datos.put("premio", premiada.name());
+                datos.put("multiplicador", multiplicadorDe(premiada));
+            }
             texto = resultado.mensaje();
         }
         List<String> acciones = terminada ? List.of() : List.of(RASPAR);

@@ -16,6 +16,7 @@
 }
 
 * { box-sizing: border-box; }
+html { background: var(--noche); }          /* el fondo oscuro cubre también las páginas largas */
 [hidden] { display: none !important; } /* sin esto, display:flex/grid anula el atributo hidden */
 
 body {
@@ -362,38 +363,85 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
 .cohete-auto input { width: 86px; padding: 8px; }
 
 /* ---------- Raspa y gana ---------- */
-.mostrador { flex-basis: 100%; text-align: center; }
-.mostrador h3 { margin: 6px 0 12px; font-weight: 600; }
-.cartones { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.carton {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px;
-  color: var(--tinta); border: 2px solid var(--marfil); border-radius: 12px;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, .4);
-}
-.carton.bronce { background: linear-gradient(135deg, #d29b5c, #8a5a2b 55%, #d29b5c); }
-.carton.plata  { background: linear-gradient(135deg, #e6e9ef, #8f96a6 55%, #e6e9ef); }
-.carton.oro    { background: linear-gradient(135deg, #f6dd9a, #b8923a 55%, #f6dd9a); }
-.carton-nombre { font-family: var(--serif); font-size: 1.25rem; }
-.carton-precio { font-size: 1.05rem; }
-.carton-texto { font-size: .8rem; font-weight: 500; opacity: .8; }
+/* Cada cartón define sus colores; los usan tanto el boleto del mostrador como el cartón de juego */
+.papel { --c-fondo: repeating-linear-gradient(0deg, rgba(70, 45, 20, .05) 0 1px, transparent 1px 4px), radial-gradient(circle at 20% 15%, #fbf6e8, #e9dec2);
+         --c-tinta: #7d1230; --c-borde: #cdbf9f; --c-celda: #fffaf0; --c-latex: #9d98aa; }
+.plata { --c-fondo: linear-gradient(135deg, #f7f8fb 0%, #b6bccb 28%, #eef0f5 48%, #9aa1b2 72%, #e3e6ec 100%);
+         --c-tinta: #2c3140; --c-borde: #dde0e8; --c-celda: #f6f7fb; --c-latex: #8f96a6; }
+.oro   { --c-fondo: linear-gradient(135deg, #fbe9ae 0%, #cfa443 28%, #f8e19e 48%, #aa8128 72%, #f2d98c 100%);
+         --c-tinta: #4a3205; --c-borde: #f3dc94; --c-celda: #fff6d9; --c-latex: #a8832c; }
 
-.raspa { max-width: 360px; margin: 8px auto 0; padding: 14px; border-radius: 16px; border: 3px solid var(--oro); background: linear-gradient(160deg, #3a1560, #230d3d); text-align: center; }
-.raspa.bronce { border-color: #d29b5c; }
-.raspa.plata  { border-color: #dfe3ea; }
-.raspa-titulo { margin-bottom: 10px; font-family: var(--serif); font-size: 1.3rem; font-weight: 700; color: var(--oro-claro); }
-.raspa-marco { position: relative; aspect-ratio: 3 / 2; }
-.raspa-rejilla { display: grid; grid-template: repeat(2, 1fr) / repeat(3, 1fr); gap: 6px; height: 100%; }
-.raspa-celda { display: grid; place-items: center; background: var(--marfil); color: var(--tinta); border-radius: 8px; font-family: var(--serif); font-size: 1.7rem; font-weight: 700; }
-.raspa.cubierta .raspa-celda { color: #b9aebf; }
-.raspa-celda.premio { background: var(--oro-claro); box-shadow: 0 0 0 3px var(--oro); }
-.raspa-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; touch-action: none; cursor: crosshair; }
-.raspa-lienzo.desvanecer { opacity: 0; transition: opacity .45s; }
-.raspa .secundario { margin: 12px 0 0; }
+.mostrador { flex-basis: 100%; text-align: center; }
+.mostrador h3 { margin: 6px 0 14px; font-weight: 600; }
+.boletos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.boleto {
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 10px 14px;
+  text-align: center; color: var(--texto); font-weight: 400;
+  background: rgba(0, 0, 0, .3); border: 1px solid rgba(217, 180, 90, .45); border-radius: 14px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .4); transition: transform .15s, border-color .15s;
+}
+.boleto:hover { transform: translateY(-4px); border-color: var(--oro-claro); }
+.boleto-arte {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 9px;
+  color: var(--c-tinta); background: var(--c-fondo); border: 2px solid var(--c-borde);
+}
+.boleto-logo { font-family: var(--serif); font-size: .78rem; font-weight: 700; letter-spacing: .12em; }
+.boleto-cuerpo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.boleto-mini { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 3px; width: 64px; height: 64px; }
+.boleto-mini i { border-radius: 3px; background: var(--c-latex); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.boleto-emblema { width: 56px; height: 56px; }
+.boleto-nombre { font-family: var(--serif); font-size: 1.3rem; font-weight: 700; }
+.boleto-precio { font-size: 1.05rem; color: var(--oro-claro); }
+.boleto-texto { font-size: .8rem; opacity: .75; }
+.boleto-aviso { font-size: .75rem; color: #ff9aa9; }
+
+.raspa {
+  max-width: 380px; margin: 8px auto 0; padding: 16px; text-align: center; border-radius: 18px;
+  color: var(--c-tinta); background: var(--c-fondo); border: 3px solid var(--c-borde);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .55);
+}
+.raspa-cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 1px dashed var(--c-tinta); }
+.raspa-logo { font-family: var(--serif); font-size: 1rem; font-weight: 700; letter-spacing: .1em; }
+.raspa-nombre { font-family: var(--serif); font-style: italic; font-size: 1.05rem; }
+.raspa-regla { margin: 10px 0; font-size: .88rem; }
+.raspa-marco { position: relative; aspect-ratio: 1 / 1; max-width: 300px; margin: 0 auto; }
+.raspa-rejilla { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 6px; height: 100%; }
+.raspa-celda { display: grid; place-items: center; padding: 12%; background: var(--c-celda); border-radius: 10px; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .22); }
+.raspa-celda.premio { animation: brillo 1s ease-out 3; box-shadow: 0 0 0 3px var(--oro), 0 0 18px rgba(240, 213, 140, .95); }
+@keyframes brillo { 50% { transform: scale(1.07); } }
+.raspa-lienzo {
+  position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 12px; touch-action: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28'><circle cx='14' cy='14' r='11' fill='%23d9b45a' stroke='%238f6f24' stroke-width='2'/><circle cx='14' cy='14' r='6' fill='none' stroke='%238f6f24' stroke-width='1.5'/></svg>") 14 14, crosshair;
+}
+.raspa-lienzo.pasivo { pointer-events: none; }
+.raspa-lienzo.desvanecer { opacity: 0; transition: opacity .55s; }
+.raspa-premios { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 14px 0 0; padding: 10px 0 0; list-style: none; border-top: 1px dashed var(--c-tinta); }
+.raspa-premios li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 0; font-size: .82rem; font-weight: 700; border-radius: 6px; }
+.raspa-premios .figura { width: 26px; height: 26px; }
+.raspa-premios li.premio { background: rgba(255, 255, 255, .45); outline: 2px solid var(--c-tinta); }
+.raspa-ayuda { margin: 12px 0 0; font-size: .85rem; opacity: .8; }
+.raspa .secundario { margin: 8px 0 0; color: var(--c-tinta); border-color: var(--c-tinta); }
+
+/* Figuras */
+.figura { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
+.figura-trebol * { fill: #2f9d62; }
+.figura-corazon * { fill: #c8283f; }
+.figura-diamante polygon { fill: #3f8ee0; stroke: #1f5aa6; stroke-width: 1; }
+.figura-diamante .facetas { stroke: rgba(255, 255, 255, .6); stroke-width: 1.2; }
+.figura-estrella polygon { fill: #efbe3c; stroke: #a8832c; stroke-width: 1.2; stroke-linejoin: round; }
+.figura-corona path { fill: #e0ae2f; stroke: #8f6a1c; stroke-width: 1; }
+.figura-corona .base { fill: #b8862a; stroke: #8f6a1c; stroke-width: 1; }
+.figura-corona .joya { fill: #c8283f; stroke: #7d1230; stroke-width: .8; }
+.figura-siete text { font: 700 38px Georgia, serif; fill: #b3203a; stroke: #d9b45a; stroke-width: 1.2; paint-order: stroke; }
 
 @media (max-width: 480px) {
-  .raspa-celda { font-size: 1.3rem; }
+  .raspa { padding: 12px; }
+  .raspa-premios { grid-template-columns: repeat(3, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .celda.salio { animation: none; }
+  .celda.salio, .raspa-celda.premio { animation: none; }
   .raspa-lienzo.desvanecer { transition: none; }
+  .boleto { transition: none; }
+  .boleto:hover { transform: none; }
 }

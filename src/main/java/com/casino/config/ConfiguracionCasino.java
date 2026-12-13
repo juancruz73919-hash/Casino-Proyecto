@@ -6,6 +6,6 @@ public final class ConfiguracionCasino {
 
     public static final String NOMBRE_MONEDA = "Fichas"; // cambiar aquí el nombre definitivo
     public static final long APUESTA_MINIMA = 10;
-    public static final long APUESTA_MAXIMA = 1000;
+    public static final long APUESTA_MAXIMA = 1500;
     public static final long SALDO_INICIAL = 1000;
 }

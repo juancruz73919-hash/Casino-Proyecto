@@ -591,26 +591,83 @@ function renderCrash(e, cont) {
 /* ---------- Raspa y gana ---------- */
 // Deben coincidir con los niveles de Raspa.java (el servidor elige el cartón según lo pagado).
 const RASPA_NIVELES = [
-  { id: "bronce", nombre: "Bronce", precio: 20, texto: "Premios de ×1 a ×10" },
-  { id: "plata", nombre: "Plata", precio: 100, texto: "Premios de ×1 a ×25" },
-  { id: "oro", nombre: "Oro", precio: 500, texto: "Premios de ×1 a ×100" },
+  { id: "papel", nombre: "Papel", precio: 500, max: 50, emblema: "TREBOL" },
+  { id: "plata", nombre: "Plata", precio: 1000, max: 100, emblema: "ESTRELLA" },
+  { id: "oro", nombre: "Oro", precio: 1500, max: 250, emblema: "CORONA" },
 ];
-const FOIL = { bronce: ["#d29b5c", "#8a5a2b"], plata: ["#dfe3ea", "#8f96a6"], oro: ["#f0d58c", "#b8923a"] };
+
+// Figuras del cartón (se dibujan en SVG; los colores están en estilos.css)
+function crearFigura(id) {
+  const s = svg("svg", { viewBox: "0 0 40 40", class: "figura figura-" + id.toLowerCase(), "aria-hidden": "true" });
+  const add = (etiqueta, atributos) => s.appendChild(svg(etiqueta, atributos));
+  switch (id) {
+    case "TREBOL":
+      add("circle", { cx: 20, cy: 12, r: 8 });
+      add("circle", { cx: 12, cy: 23, r: 8 });
+      add("circle", { cx: 28, cy: 23, r: 8 });
+      add("path", { d: "M18.5 24 L17 36 L23 36 L21.5 24 Z" });
+      break;
+    case "CORAZON":
+      add("path", { d: "M20 35 C5 25 3 11 13 8.5 C17 7.6 20 10 20 12.5 C20 10 23 7.6 27 8.5 C37 11 35 25 20 35 Z" });
+      break;
+    case "DIAMANTE":
+      add("polygon", { points: "20,36 3,15 10,5 30,5 37,15" });
+      add("path", { d: "M3 15 H37 M10 5 L15 15 L20 36 L25 15 L30 5 M15 15 L20 5 L25 15", class: "facetas", fill: "none" });
+      break;
+    case "ESTRELLA":
+      add("polygon", { points: estrella(20, 21, 17, 7.5, 5) });
+      break;
+    case "CORONA":
+      add("path", { d: "M4 31 L4 11 L13 20 L20 7 L27 20 L36 11 L36 31 Z" });
+      add("rect", { x: 4, y: 31, width: 32, height: 5, rx: 1.5, class: "base" });
+      [[4, 10], [20, 6], [36, 10]].forEach(([cx, cy]) => add("circle", { cx, cy, r: 2.6, class: "joya" }));
+      break;
+    default: {                                  // SIETE
+      const t = svg("text", { x: 20, y: 33, "text-anchor": "middle" });
+      t.textContent = "7";
+      s.appendChild(t);
+    }
+  }
+  return s;
+}
+
+// Ilustración del boleto en el mostrador: logo, mini-rejilla cubierta y el emblema del cartón
+function arteBoleto(n) {
+  const arte = el("div", "boleto-arte");
+  arte.appendChild(el("span", "boleto-logo", "RASPA Y GANA"));
+  const cuerpo = el("div", "boleto-cuerpo");
+  const mini = el("div", "boleto-mini");
+  for (let i = 0; i < 9; i++) mini.appendChild(el("i"));
+  cuerpo.appendChild(mini);
+  const emblema = el("div", "boleto-emblema");
+  emblema.appendChild(crearFigura(n.emblema));
+  cuerpo.appendChild(emblema);
+  arte.appendChild(cuerpo);
+  return arte;
+}
 
 function mostradorRaspa() {
   const caja = el("div", "mostrador");
   caja.appendChild(el("h3", null, "Elige tu cartón"));
-  const fila = el("div", "cartones");
+  const fila = el("div", "boletos");
   const j = sesion.jugador;
+  const moneda = $("moneda").textContent;
   RASPA_NIVELES.forEach((n) => {
-    const b = el("button", "carton " + n.id);
+    const b = el("button", "boleto " + n.id);
     b.type = "button";
-    b.appendChild(el("span", "carton-nombre", n.nombre));
-    b.appendChild(el("span", "carton-precio", n.precio + " " + $("moneda").textContent));
-    b.appendChild(el("span", "carton-texto", n.texto));
+    b.appendChild(arteBoleto(n));
+    b.appendChild(el("span", "boleto-nombre", n.nombre));
+    b.appendChild(el("span", "boleto-precio", n.precio.toLocaleString("es") + " " + moneda));
+    b.appendChild(el("span", "boleto-texto", "Premio máximo ×" + n.max));
     const fuera = !!j && (n.precio < j.apuestaMinima || n.precio > j.apuestaMaxima);
-    if (fuera) { b.classList.add("inactivo"); b.title = "Fuera del rango de apuesta permitido"; }
-    b.addEventListener("click", () => { if (!fuera) comprarRaspa(n.precio); });
+    if (fuera) {
+      b.classList.add("inactivo");
+      b.appendChild(el("span", "boleto-aviso", "Fuera del límite de apuesta"));
+    }
+    b.addEventListener("click", () => {
+      if (!fuera) return comprarRaspa(n.precio);
+      mostrarError("El cartón " + n.nombre + " cuesta " + n.precio + " y la apuesta permitida va de " + j.apuestaMinima + " a " + j.apuestaMaxima + ".");
+    });
     fila.appendChild(b);
   });
   caja.appendChild(fila);
@@ -626,76 +683,124 @@ function comprarRaspa(precio) {
   });
 }
 
-function pintarFoil(g, nivel) {
-  const [claro, oscuro] = FOIL[nivel] || FOIL.oro;
-  const grad = g.createLinearGradient(0, 0, 300, 200);
-  grad.addColorStop(0, claro);
-  grad.addColorStop(0.5, oscuro);
-  grad.addColorStop(1, claro);
+// Lámina que cubre las casillas (látex gris en el papel, plata, oro)
+const LATEX = {
+  papel: { base: ["#aaa5b6", "#857f94"], puntos: ["#c3bece", "#6f6a82"], texto: "rgba(40,30,60,.5)" },
+  plata: { base: ["#f3f5f9", "#a5adbd"], puntos: ["#ffffff", "#8a92a3"], texto: "rgba(40,45,60,.5)" },
+  oro: { base: ["#f8e2a2", "#b3872a"], puntos: ["#fff4c9", "#8d681a"], texto: "rgba(70,45,5,.5)" },
+};
+
+function pintarLatex(g, nivel) {
+  const t = LATEX[nivel] || LATEX.oro;
+  const grad = g.createLinearGradient(0, 0, 300, 300);
+  grad.addColorStop(0, t.base[0]);
+  grad.addColorStop(0.5, t.base[1]);
+  grad.addColorStop(1, t.base[0]);
   g.fillStyle = grad;
-  g.fillRect(0, 0, 300, 200);
-  g.strokeStyle = "rgba(255,255,255,.2)";
-  g.lineWidth = 6;
-  for (let x = -200; x < 300; x += 22) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 200, 200); g.stroke(); }
-  g.fillStyle = "rgba(28,18,36,.6)";
-  g.font = "700 28px Georgia, serif";
+  g.fillRect(0, 0, 300, 300);
+  for (let i = 0; i < 1600; i++) {              // granulado del látex
+    g.fillStyle = t.puntos[i % 2];
+    g.globalAlpha = 0.28;
+    g.fillRect(Math.random() * 300, Math.random() * 300, 2, 2);
+  }
+  g.globalAlpha = 1;
+  g.strokeStyle = "rgba(255,255,255,.16)";
+  g.lineWidth = 5;
+  for (let x = -300; x < 300; x += 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 300, 300); g.stroke(); }
+  g.strokeStyle = "rgba(0,0,0,.2)";             // se intuyen las 9 casillas debajo
+  g.lineWidth = 2;
+  [100, 200].forEach((k) => {
+    g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 300); g.stroke();
+    g.beginPath(); g.moveTo(0, k); g.lineTo(300, k); g.stroke();
+  });
+  g.fillStyle = t.texto;
+  g.font = "700 32px Georgia, serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText("RASPA AQUÍ", 150, 100);
+  g.fillText("RASPA AQUÍ", 150, 150);
 }
 
 function renderRaspa(e, cont) {
   const d = e.datos;
   const casillas = d.casillas;                  // no existe hasta que se pide el cartón
   const tarjeta = el("div", "raspa " + d.nivel);
-  tarjeta.appendChild(el("div", "raspa-titulo", "Cartón " + d.nombreNivel));
+
+  const cabecera = el("div", "raspa-cabecera");
+  cabecera.appendChild(el("span", "raspa-logo", "RASPA Y GANA"));
+  cabecera.appendChild(el("span", "raspa-nombre", "Cartón " + d.nombreNivel));
+  tarjeta.appendChild(cabecera);
+  tarjeta.appendChild(el("p", "raspa-regla", "Junta 3 figuras iguales y ganas el premio indicado. Si no, pierdes el cartón."));
+
   const marco = el("div", "raspa-marco");
   const rejilla = el("div", "raspa-rejilla");
   const celdas = [];
-  for (let i = 0; i < 6; i++) {
-    const c = el("div", "raspa-celda", casillas ? "×" + casillas[i] : "?");
+  for (let i = 0; i < 9; i++) {
+    const c = el("div", "raspa-celda");
+    if (casillas) c.appendChild(crearFigura(casillas[i]));
     celdas.push(c);
     rejilla.appendChild(c);
   }
   marco.appendChild(rejilla);
   tarjeta.appendChild(marco);
-  cont.appendChild(tarjeta);
-  if (!casillas) { tarjeta.classList.add("cubierta"); return null; }
 
-  const marcarPremios = () => {
-    if (d.premio !== undefined) celdas.forEach((c, i) => { if (casillas[i] === d.premio) c.classList.add("premio"); });
-  };
-  const repetido = sesion.vistas.raspa === sesion.rondaId;
-  sesion.vistas.raspa = sesion.rondaId;
-  if (repetido) { marcarPremios(); return null; }
+  const tabla = el("ul", "raspa-premios");        // lo que paga cada figura en este cartón
+  const filas = {};
+  (d.premios || []).forEach((p) => {
+    const li = el("li");
+    li.appendChild(crearFigura(p.figura));
+    li.appendChild(el("span", null, "×" + p.multiplicador));
+    filas[p.figura] = li;
+    tabla.appendChild(li);
+  });
+  tarjeta.appendChild(tabla);
+  cont.appendChild(tarjeta);
 
   const lienzo = document.createElement("canvas");
   lienzo.width = 300;
-  lienzo.height = 200;
+  lienzo.height = 300;
   lienzo.className = "raspa-lienzo";
+  const marcarPremio = () => {
+    if (!d.premio) return;
+    celdas.forEach((c, i) => { if (casillas[i] === d.premio) c.classList.add("premio"); });
+    if (filas[d.premio]) filas[d.premio].classList.add("premio");
+  };
+
+  if (!casillas) {                              // cartón pagado, aún sin figuras: solo la lámina (aspecto idéntico)
+    marco.appendChild(lienzo);
+    pintarLatex(lienzo.getContext("2d"), d.nivel);
+    lienzo.classList.add("pasivo");
+    return null;
+  }
+  const repetido = sesion.vistas.raspa === sesion.rondaId;
+  sesion.vistas.raspa = sesion.rondaId;
+  if (repetido) { marcarPremio(); return null; }
+
   marco.appendChild(lienzo);
   const g = lienzo.getContext("2d");
-  pintarFoil(g, d.nivel);
+  pintarLatex(g, d.nivel);
   g.globalCompositeOperation = "destination-out";   // a partir de aquí, lo que se dibuja BORRA la lámina
   g.strokeStyle = "#000";
-  g.lineWidth = 34;
+  g.lineWidth = 36;
   g.lineCap = "round";
   g.lineJoin = "round";
 
   return new Promise((resolver) => {
     let listo = false, rascando = false, ultimo = null, movimientos = 0;
+    const ayuda = el("p", "raspa-ayuda", "Raspa con el mouse (o con el dedo) para descubrir las figuras.");
     const boton = el("button", "secundario", "Revelar todo");
     boton.type = "button";
     const terminar = () => {
       if (listo) return;
       listo = true;
       boton.remove();
+      ayuda.remove();
       lienzo.classList.add("desvanecer");
-      marcarPremios();
-      setTimeout(() => lienzo.remove(), 450);
-      setTimeout(resolver, 650);                // el resultado y el saldo aparecen cuando ya se ve el cartón
+      marcarPremio();
+      setTimeout(() => lienzo.remove(), 550);
+      setTimeout(resolver, 750);                // el resultado y el saldo aparecen cuando ya se ve el cartón
     };
     boton.addEventListener("click", terminar);
+    tarjeta.appendChild(ayuda);
     tarjeta.appendChild(boton);
     sesion.alSalir.push(terminar);
 
@@ -746,7 +851,7 @@ const DESCRIPCIONES = {
   carreras: "Elige el color de tu caballo y mira la carrera.",
   ruleta_europea: "La clásica de 37 casillas: números, colores, docenas y más.",
   crash: "El multiplicador sube… retira antes de que el cohete explote.",
-  raspa: "Tres cartones, de bronce a oro: más caro, mejores premios.",
+  raspa: "Cartones de papel, plata y oro: junta 3 figuras iguales y rasca tú mismo.",
 };
 
 // Juegos con interfaz propia (el resto usa los botones y el formulario de apuesta genéricos)
@@ -802,7 +907,7 @@ async function dibujarRonda(r) {
   res.hidden = !(e.terminada && e.resultado);
   if (!res.hidden) {
     res.className = "resultado " + e.resultado.tipo.toLowerCase();
-    res.textContent = e.resultado.mensaje + " · Pago: " + e.resultado.montoPago + " " + $("moneda").textContent;
+    res.textContent = e.resultado.mensaje + " · Pago: " + e.resultado.montoPago.toLocaleString("es") + " " + $("moneda").textContent;
   }
   $("apuesta").hidden = !e.terminada || FORMULARIO_PROPIO.has(sesion.juego.id);   // la apuesta solo se muestra entre rondas
 }
