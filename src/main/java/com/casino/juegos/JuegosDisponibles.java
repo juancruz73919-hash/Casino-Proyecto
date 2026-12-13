@@ -2,7 +2,9 @@ package com.casino.juegos;
 
 import com.casino.aleatorio.GeneradorAleatorio;
 import com.casino.juegos.blackjack.Blackjack;
+import com.casino.juegos.carreras.Carreras;
 import com.casino.juegos.dados.Dados;
+import com.casino.juegos.ruleta.Ruleta;
 import com.casino.juegos.tragamonedas.Tragamonedas;
 
 /**
@@ -17,6 +19,8 @@ public final class JuegosDisponibles {
         registro.registrar(() -> new Blackjack(generador));
         registro.registrar(() -> new Dados(generador));
         registro.registrar(() -> new Tragamonedas(generador));
+        registro.registrar(() -> new Ruleta(generador));
+        registro.registrar(() -> new Carreras(generador));
         return registro;
     }
 }
