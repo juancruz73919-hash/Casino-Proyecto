@@ -148,21 +148,11 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
 
 .apuesta, .acciones { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
 .acciones { justify-content: center; }
-.apuesta { border-top: 1px solid rgba(217, 180, 90, .35); padding-top: 16px; }
-
-/* Fichas de apuesta rápida */
-.fichas { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
-.ficha {
-  width: 54px; height: 54px; border-radius: 50%; padding: 0;
-  font-size: .82rem; color: var(--marfil);
-  background: var(--carmesi);
-  border: 3px dashed var(--marfil);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, .5);
+.apuesta {
+  margin: 0 -24px; padding: 14px 24px 18px;
+  background: linear-gradient(#1b0b2e, #110620);
+  border-top: 2px solid var(--oro-oscuro); border-radius: 0 0 18px 18px;
 }
-.ficha:nth-child(2) { background: var(--morado); }
-.ficha:nth-child(3) { background: #241631; }
-.ficha:nth-child(4) { background: var(--vino); }
-.ficha:nth-child(5) { background: var(--oro-oscuro); }
 
 /* ---------- Cartas ---------- */
 .mano h3 { margin: 12px 0 6px; font-weight: 600; }
@@ -444,4 +434,149 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
   .raspa-lienzo.desvanecer { transition: none; }
   .boleto { transition: none; }
   .boleto:hover { transform: none; }
+}
+
+/* Marca de versión del frontend */
+.version { position: fixed; right: 10px; bottom: 6px; margin: 0; font-size: .7rem; opacity: .45; pointer-events: none; }
+
+
+/* ================= Mesa: manos, fichas, mesas de juego ================= */
+
+/* ---------- Fichas (selector y pila) ---------- */
+.fichas { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; width: 100%; }
+.ficha-v {
+  --ficha: #b01e3c; --borde: #f8f2e6; --texto-ficha: #f8f2e6;
+  position: relative; display: grid; place-items: center; box-sizing: border-box;
+  width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%;
+  background: repeating-conic-gradient(var(--borde) 0 14deg, var(--ficha) 14deg 45deg);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .5), 0 3px 6px rgba(0, 0, 0, .35), inset 0 0 0 2px rgba(0, 0, 0, .28);
+  color: var(--texto-ficha); font-family: var(--serif); font-size: .84rem; font-weight: 700; line-height: 1;
+}
+.ficha-v::before {
+  content: ""; position: absolute; inset: 17%; border-radius: 50%;
+  background: var(--ficha); border: 2px dashed var(--borde); box-shadow: inset 0 0 6px rgba(0, 0, 0, .4);
+}
+.ficha-v span { position: relative; }
+.ficha-v[data-valor="1000"] span { font-size: .72rem; }
+.ficha-v[data-valor="1"]    { --ficha: #e8e2d2; --borde: #8a8575; --texto-ficha: #1c1224; }
+.ficha-v[data-valor="5"]    { --ficha: #2b7a78; }
+.ficha-v[data-valor="10"]   { --ficha: #2f5fb0; }
+.ficha-v[data-valor="50"]   { --ficha: #b01e3c; }
+.ficha-v[data-valor="100"]  { --ficha: #241631; --borde: #d9b45a; }
+.ficha-v[data-valor="500"]  { --ficha: #6a2fb0; }
+.ficha-v[data-valor="1000"] { --ficha: #d9b45a; --borde: #4a3205; --texto-ficha: #2b1d04; }
+button.ficha { cursor: pointer; transition: transform .12s; }
+button.ficha:hover { transform: translateY(-4px); }
+button.ficha:active:not(:disabled) { transform: translateY(1px); }
+.limpiar { margin: 0 0 0 6px; }
+
+/* ---------- Base de la mesa: tus manos y la pila ---------- */
+.base-mesa {
+  position: relative; display: grid; grid-template-columns: 1fr minmax(170px, auto) 1fr; align-items: end;
+  height: 200px; margin: 14px -24px 0; overflow: hidden;
+}
+.zona-pila { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px; }
+.zona-pila::before {                            /* círculo de apuesta impreso en el fieltro */
+  content: ""; position: absolute; left: 50%; bottom: 46px; width: 140px; height: 140px; transform: translateX(-50%);
+  border: 2px solid rgba(217, 180, 90, .5); border-radius: 50%; box-shadow: inset 0 0 26px rgba(0, 0, 0, .4);
+}
+.pila { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pila-fichas { display: flex; align-items: flex-end; justify-content: center; gap: 26px; min-height: 120px; padding-bottom: 8px; }
+.pila-col { position: relative; width: 54px; cursor: pointer; }
+.pila-col .ficha-v { position: absolute; left: 0; }
+.pila-cantidad {
+  position: absolute; right: -18px; top: -6px; padding: 1px 6px; font-size: .72rem; font-weight: 700;
+  color: var(--oro-claro); background: rgba(8, 2, 16, .85); border: 1px solid var(--oro); border-radius: 9px;
+}
+.pila-placa {
+  position: relative; display: flex; flex-direction: column; align-items: center; min-width: 150px; padding: 3px 12px;
+  line-height: 1.25; background: rgba(8, 2, 16, .75); border: 1px solid var(--oro-oscuro); border-radius: 10px;
+}
+.pila-etiqueta { font-size: .7rem; opacity: .75; }
+.pila-placa strong { font-family: var(--serif); font-size: 1.05rem; color: var(--oro-claro); }
+.pila.gana .pila-fichas { filter: drop-shadow(0 0 12px rgba(240, 213, 140, .95)); }
+.pila.gana .pila-placa strong { color: #fff3c9; }
+.pila.pierde .pila-placa strong { color: #ff8f9f; }
+.pila.pierde .ficha-v { animation: barrida .9s .7s ease-in forwards; }
+.ficha-v.cae { animation: caer .4s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes caer { from { transform: translateY(-80px) scale(1.12); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes barrida { to { transform: translateY(-120px) rotate(40deg); opacity: 0; } }
+
+/* ---------- Guantes ---------- */
+.guante-caja {
+  --rot: 7deg; --dir: -1;
+  position: relative; justify-self: center; width: 132px; height: 188px;
+  transform: translateY(34px) rotate(var(--rot)); transform-origin: 50% 100%;
+}
+#guante-der { --rot: -7deg; --dir: 1; }
+.guante { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .55)); }
+.guante.espejo { transform: scaleX(-1); }
+.g-forma { stroke: #b4aac9; stroke-width: 1.6; stroke-linejoin: round; }
+.g-costura { fill: none; stroke: #b9b0cd; stroke-width: 1.4; stroke-linecap: round; }
+.g-boton { fill: #cfc7e0; stroke: #a99fc0; stroke-width: 1; }
+
+.g-apostar { animation: g-apostar .65s ease-in-out; }
+.g-tocar   { animation: g-tocar .45s ease-in-out; }
+.g-barrer  { animation: g-barrer .7s ease-in-out; }
+.g-lanzar  { animation: g-lanzar .8s ease-in-out; }
+@keyframes g-apostar {
+  0%, 100% { transform: translateY(34px) rotate(var(--rot)); }
+  45% { transform: translate(calc(var(--dir) * -56px), -42px) rotate(calc(var(--dir) * -16deg)); }
+}
+@keyframes g-tocar {
+  0%, 100% { transform: translateY(34px) rotate(var(--rot)); }
+  40% { transform: translateY(-6px) rotate(var(--rot)); }
+}
+@keyframes g-barrer {
+  0%, 100% { transform: translateY(34px) rotate(var(--rot)); }
+  50% { transform: translate(calc(var(--dir) * -78px), -14px) rotate(calc(var(--dir) * -26deg)); }
+}
+@keyframes g-lanzar {
+  0%, 100% { transform: translateY(34px) rotate(var(--rot)); }
+  35% { transform: translate(calc(var(--dir) * -24px), -62px) rotate(calc(var(--dir) * -20deg)); }
+  60% { transform: translate(calc(var(--dir) * -8px), -8px) rotate(calc(var(--dir) * -6deg)); }
+}
+
+/* ---------- Mesas de juego (cartas y dados sobre el fieltro) ---------- */
+.mesa-juego { position: relative; margin: 10px 0 0; }
+.mesa-juego .mano { text-align: center; }
+.mesa-juego .cartas { justify-content: center; }
+.hueco { flex: none; border: 2px dashed rgba(217, 180, 90, .35); background: rgba(0, 0, 0, .12); }
+.hueco-carta { width: 72px; height: 102px; border-radius: 9px; }
+.hueco-dado { width: 62px; height: 62px; border-radius: 12px; }
+
+.mesa-bj {
+  min-height: 360px; padding: 12px 18px 34px;
+  border: 2px solid rgba(217, 180, 90, .4); border-radius: 18px 18px 160px 160px / 18px 18px 120px 120px;
+  background: radial-gradient(ellipse at 50% 15%, rgba(255, 255, 255, .07), transparent 62%);
+}
+.arco-texto { display: block; width: min(300px, 72%); margin: 2px auto -10px; }
+.arco-texto text { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: .3em; fill: rgba(217, 180, 90, .5); }
+.zapato { position: absolute; top: 14px; right: 22px; width: 44px; height: 60px; }
+.zapato i {
+  position: absolute; inset: 0; border-radius: 6px; border: 2px solid var(--marfil);
+  background: repeating-linear-gradient(45deg, #4a1d78 0 5px, #2a0f47 5px 10px);
+  transform: translate(calc(var(--n) * 3px), calc(var(--n) * -3px)); box-shadow: 0 2px 4px rgba(0, 0, 0, .4);
+}
+.mesa-bj .mano:last-child { margin-top: 14px; }
+
+.mesa-dados {                                   /* pista de dados: borde acolchado de vino y fieltro morado */
+  min-height: 330px; padding: 16px 22px 20px; border-radius: 22px;
+  border: 12px solid #6d1534;
+  background: radial-gradient(ellipse at 50% 40%, #4d1f7d, #2a0f47 78%);
+  box-shadow: 0 0 0 2px var(--oro), 0 8px 18px rgba(0, 0, 0, .45), inset 0 0 0 2px rgba(217, 180, 90, .55), inset 0 0 44px rgba(0, 0, 0, .5);
+}
+.mesa-dados-titulo { text-align: center; margin-bottom: 6px; font-family: var(--serif); font-size: 1rem; letter-spacing: .3em; color: rgba(217, 180, 90, .5); }
+.mesa-dados .mano + .mano { margin-top: 12px; padding-top: 4px; border-top: 1px dashed rgba(217, 180, 90, .28); }
+
+@media (max-width: 520px) {
+  .base-mesa { height: 170px; grid-template-columns: 1fr minmax(160px, auto) 1fr; }
+  .guante-caja { width: 92px; height: 130px; }
+  .hueco-carta { width: 60px; height: 86px; }
+  .mesa-bj { min-height: 320px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ficha-v.cae, .g-apostar, .g-tocar, .g-barrer, .g-lanzar { animation: none; }
+  .pila.pierde .ficha-v { animation: none; opacity: .35; }
+  button.ficha, button.ficha:hover { transition: none; transform: none; }
 }

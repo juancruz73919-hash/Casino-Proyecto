@@ -8,7 +8,8 @@
 */
 
 const $ = (id) => document.getElementById(id);
-const sesion = { juego: null, jugador: null, rondaId: null, vistas: {}, alSalir: [] };   // vistas = lo ya dibujado (para animar solo lo nuevo)
+const sesion = { juego: null, jugador: null, rondaId: null, vistas: {}, alSalir: [],
+                 apuesta: 0, fichas: {}, pilaPrevia: {}, temporizadorPila: null };   // vistas = lo ya dibujado (para animar solo lo nuevo)
 const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let saldoAnterior = null;
 
@@ -56,16 +57,204 @@ async function ejecutar(peticion) {            // envuelve cada llamada: bloquea
   finally { bloquear(false); }
 }
 
+/* ---------- Manos, fichas y pila de apuesta ---------- */
+const DENOMINACIONES = [1000, 500, 100, 50, 10, 5, 1];    // para repartir un monto en fichas
+const SELECTOR_FICHAS = [10, 50, 100, 500, 1000];           // fichas que puedes tocar para apostar
+const PASO_FICHA = 10;                                       // píxeles que sobresale cada ficha dentro de una pila
+const MAX_VISIBLES = 8;                                    // más fichas que esto se resumen con «×N»
+
+function crearFicha(valor, clase, etiqueta) {
+  const f = el(etiqueta || "div", "ficha-v" + (clase ? " " + clase : ""));
+  f.dataset.valor = String(valor);
+  f.appendChild(el("span", null, String(valor)));
+  return f;
+}
+
+function descomponer(monto) {                   // 1500 -> [{valor: 1000, cantidad: 1}, {valor: 500, cantidad: 1}]
+  const lista = [];
+  let resto = Math.max(0, Math.floor(monto));
+  DENOMINACIONES.forEach((valor) => {
+    const cantidad = Math.floor(resto / valor);
+    if (cantidad > 0) { lista.push({ valor, cantidad }); resto -= cantidad * valor; }
+  });
+  return lista;
+}
+
+// Fichas con las que se dibuja un monto: las que tú colocaste (3 × 500), o un reparto automático si no coincide
+function fichasDe(monto) {
+  const m = sesion.fichas;
+  const suma = Object.keys(m).reduce((t, v) => t + Number(v) * m[v], 0);
+  if (monto > 0 && suma === monto) {
+    return Object.keys(m).map(Number).filter((v) => m[v] > 0).sort((a, b) => b - a)
+      .map((valor) => ({ valor, cantidad: m[valor] }));
+  }
+  return descomponer(monto);
+}
+
+function sumaFichas() {
+  return Object.keys(sesion.fichas).reduce((t, v) => t + Number(v) * sesion.fichas[v], 0);
+}
+
+function fichasDeMonto(monto) {                 // {500: 3, 10: 1}
+  const m = {};
+  descomponer(monto).forEach(({ valor, cantidad }) => { m[valor] = cantidad; });
+  return m;
+}
+
+function valorApuesta() { return Math.max(0, Math.floor(Number($("monto").value) || 0)); }
+
+// Dibuja las fichas sobre la mesa. animar: true = cae solo la ficha nueva; "todo" = caen las de cada montón.
+function mostrarPila(monto, etiqueta, clase, animar) {
+  const pila = $("pila");
+  if (!pila) return;
+  const base = animar === "todo" ? {} : sesion.pilaPrevia;
+  const nuevas = {};
+  pila.className = "pila" + (clase ? " " + clase : "");
+  const fichas = el("div", "pila-fichas");
+  fichasDe(monto).forEach(({ valor, cantidad }) => {
+    const visibles = Math.min(cantidad, MAX_VISIBLES);
+    const col = el("div", "pila-col");
+    col.style.height = (54 + (visibles - 1) * PASO_FICHA) + "px";
+    for (let i = 0; i < visibles; i++) {
+      const f = crearFicha(valor);
+      f.style.bottom = (i * PASO_FICHA) + "px";
+      if (animar && !reducir && i === visibles - 1 && cantidad > (base[valor] || 0)) f.classList.add("cae");
+      col.appendChild(f);
+    }
+    if (cantidad > 1) col.appendChild(el("span", "pila-cantidad", "×" + cantidad));
+    col.title = "Quitar una ficha de " + valor;
+    col.addEventListener("click", () => quitarFicha(valor));
+    nuevas[valor] = cantidad;
+    fichas.appendChild(col);
+  });
+  sesion.pilaPrevia = nuevas;
+  const placa = el("div", "pila-placa");
+  placa.appendChild(el("span", "pila-etiqueta", etiqueta || "Tu apuesta"));
+  placa.appendChild(el("strong", null, monto > 0 ? monto.toLocaleString("es") + " " + $("moneda").textContent : "—"));
+  pila.replaceChildren(fichas, placa);
+}
+
+function refrescarApuesta(animar) {              // el monto sale de las fichas que hay sobre la mesa
+  const monto = sumaFichas();
+  $("monto").value = monto > 0 ? String(monto) : "";
+  mostrarPila(monto, "Tu apuesta", "", animar);
+}
+
+function agregarFicha(valor) {
+  clearTimeout(sesion.temporizadorPila);
+  const max = sesion.jugador ? sesion.jugador.apuestaMaxima : Infinity;
+  if (valorApuesta() + valor > max) return mostrarError("La apuesta máxima es " + max.toLocaleString("es") + ".");
+  mostrarError("");
+  gesto("apostar");
+  if (sumaFichas() !== valorApuesta()) sesion.fichas = fichasDeMonto(valorApuesta());   // por si escribiste el monto a mano
+  sesion.fichas[valor] = (sesion.fichas[valor] || 0) + 1;
+  refrescarApuesta(true);
+}
+
+function quitarFicha(valor) {                   // tocar un montón de la mesa quita una ficha (solo entre rondas)
+  if ($("apuesta").hidden) return;
+  clearTimeout(sesion.temporizadorPila);
+  if (!sesion.fichas[valor]) return;
+  sesion.fichas[valor]--;
+  refrescarApuesta();
+}
+
+// Lo que pasa con las fichas al terminar la ronda: premio, devolución o la casa se las lleva
+function efectoFinalPila(res) {
+  clearTimeout(sesion.temporizadorPila);
+  const pago = res.montoPago, apostado = sesion.apuesta || 0;
+  if (pago > apostado) mostrarPila(pago, "Premio", "gana", "todo");
+  else if (pago === apostado && pago > 0) mostrarPila(pago, "Devuelto", "empate", "todo");
+  else if (pago > 0) mostrarPila(pago, "Te devuelven", "parcial", "todo");
+  else mostrarPila(apostado, "Apuesta perdida", "pierde");
+  sesion.temporizadorPila = setTimeout(() => {
+    if (!sesion.juego) return;
+    mostrarPila(valorApuesta(), FORMULARIO_PROPIO.has(sesion.juego.id) ? "Elige tu cartón" : "Tu apuesta");
+  }, 3800);
+}
+
+// Guantes blancos (vistos desde atrás). La mano izquierda es la derecha espejada.
+function crearGuante(lado) {
+  const id = "gb-" + lado;
+  const s = svg("svg", { viewBox: "0 0 120 170", class: "guante" + (lado === "izq" ? " espejo" : ""), "aria-hidden": "true" });
+  const defs = svg("defs", {});
+  const grad = svg("linearGradient", { id, x1: 0, y1: 0, x2: 1, y2: 1 });
+  grad.appendChild(svg("stop", { offset: "0", "stop-color": "#ffffff" }));
+  grad.appendChild(svg("stop", { offset: "1", "stop-color": "#d9d1e8" }));
+  defs.appendChild(grad);
+  s.appendChild(defs);
+  const forma = (etiqueta, atributos) => {
+    const e = svg(etiqueta, atributos);
+    e.setAttribute("fill", "url(#" + id + ")");
+    e.setAttribute("class", "g-forma");
+    s.appendChild(e);
+  };
+  [[33, 30], [47, 18], [61, 26], [75, 44]].forEach(([x, y]) =>
+    forma("rect", { x, y, width: 13.5, height: 92 - y, rx: 6.75 }));                       // 4 dedos
+  forma("ellipse", { cx: 25, cy: 104, rx: 9.5, ry: 23, transform: "rotate(-32 25 104)" });   // pulgar
+  forma("path", { d: "M33 138 L31 94 Q31 82 45 82 L75 82 Q89 82 89 94 L87 138 Z" });        // dorso de la mano
+  [[47, 84, 48, 134], [61.5, 80, 61.5, 136], [76, 84, 75, 134]].forEach(([x1, y1, x2, y2]) =>
+    s.appendChild(svg("path", { d: "M" + x1 + " " + y1 + " L" + x2 + " " + y2, class: "g-costura" })));   // costuras
+  forma("rect", { x: 31, y: 136, width: 58, height: 30, rx: 7 });                            // puño
+  s.appendChild(svg("path", { d: "M31 148 H89", class: "g-costura" }));
+  s.appendChild(svg("circle", { cx: 60, cy: 157, r: 2.6, class: "g-boton" }));
+  return s;
+}
+
+const CLASES_GESTO = ["g-apostar", "g-tocar", "g-barrer", "g-lanzar"];
+function gesto(tipo) {                          // apostar · tocar · barrer · lanzar
+  if (reducir) return;
+  const mover = (id, clase) => {
+    const m = $(id);
+    if (!m) return;
+    m.classList.remove(...CLASES_GESTO);
+    void m.offsetWidth;                         // reinicia la animación aunque se repita el gesto
+    m.classList.add(clase);
+  };
+  if (tipo === "barrer") mover("guante-izq", "g-barrer");
+  else if (tipo === "lanzar") { mover("guante-izq", "g-lanzar"); mover("guante-der", "g-lanzar"); }
+  else mover("guante-der", "g-" + tipo);
+}
+
+function gestoPara(accion) {
+  const n = accion.toLowerCase();
+  if (/plant|quedar|stand/.test(n)) return "barrer";
+  if (/lanz|gir|tir|roll/.test(n)) return "lanzar";
+  return "tocar";
+}
+
+// La base de la mesa: tus manos, el círculo de apuesta y las fichas. Se crea una vez, junto al formulario.
+function construirBase() {
+  const fieltro = document.querySelector(".fieltro");
+  const formulario = $("apuesta");
+  if (!fieltro || !formulario || $("pila")) return;
+  const base = el("div", "base-mesa");
+  const izq = el("div", "guante-caja");
+  izq.id = "guante-izq";
+  izq.appendChild(crearGuante("izq"));
+  const der = el("div", "guante-caja");
+  der.id = "guante-der";
+  der.appendChild(crearGuante("der"));
+  const zona = el("div", "zona-pila");
+  const pila = el("div", "pila");
+  pila.id = "pila";
+  zona.appendChild(pila);
+  base.append(izq, zona, der);
+  fieltro.insertBefore(base, formulario);
+  [izq, der].forEach((m) => m.addEventListener("animationend", () => m.classList.remove(...CLASES_GESTO)));
+}
+
 function rutaAccion(rondaId) { return "/api/rondas/" + encodeURIComponent(rondaId) + "/accion"; }
 
 // Envía una acción de la ronda actual (con el bloqueo y los errores de ejecutar).
 function accionar(nombre) {
+  gesto(sesion.juego && sesion.juego.id === "ruleta_europea" ? "lanzar" : gestoPara(nombre));
   return ejecutar(() => api(rutaAccion(sesion.rondaId), "POST", { accion: nombre, parametros: {} }));
 }
 
 /* ---------- Piezas reutilizables ---------- */
 // Una fila de piezas (cartas, dados...). Solo las que cambiaron respecto a lo último dibujado llevan animación.
-function fila(clave, titulo, piezas) {
+function fila(clave, titulo, piezas, hueco) {
   const previas = sesion.vistas[clave] || [];
   const b = el("div", "mano");
   b.appendChild(el("h3", null, titulo));
@@ -78,6 +267,9 @@ function fila(clave, titulo, piezas) {
     }
     f.appendChild(p);
   });
+  if (hueco) {                                  // huecos marcados en el fieltro donde caerán las piezas
+    for (let i = piezas.length; i < hueco.n; i++) f.appendChild(el("div", "hueco " + hueco.clase));
+  }
   sesion.vistas[clave] = piezas.map((p) => p.dataset.k);
   b.appendChild(f);
   return b;
@@ -111,11 +303,39 @@ function carta(c) {
   return d;
 }
 
+const HUECO_CARTA = { n: 2, clase: "hueco-carta" };
+const HUECO_DADO = { n: 2, clase: "hueco-dado" };
+
+function arcoTexto(texto, id) {                 // texto curvo impreso en el fieltro
+  const s = svg("svg", { viewBox: "0 0 300 64", class: "arco-texto", "aria-hidden": "true" });
+  s.appendChild(svg("path", { id, d: "M8 56 Q150 -14 292 56", fill: "none" }));
+  const t = svg("text", {});
+  const tp = svg("textPath", { href: "#" + id, startOffset: "50%", "text-anchor": "middle" });
+  tp.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", "#" + id);
+  tp.textContent = texto;
+  t.appendChild(tp);
+  s.appendChild(t);
+  return s;
+}
+
+function crearZapato() {                        // la caja de donde salen las cartas
+  const z = el("div", "zapato");
+  z.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 3; i++) { const c = el("i"); c.style.setProperty("--n", String(i)); z.appendChild(c); }
+  return z;
+}
+
+// e = null dibuja la mesa vacía (antes de apostar), con los huecos donde irán las cartas
 function renderBlackjack(e, cont) {
-  const d = e.datos;
-  const vc = e.terminada ? " · " + d.valorCrupier : "";
-  cont.appendChild(fila("crupier", "Crupier" + vc, d.crupier.map(carta)));
-  cont.appendChild(fila("jugador", "Tú · " + d.valorJugador, d.jugador.map(carta)));
+  const d = e ? e.datos : { crupier: [], jugador: [] };
+  const vc = e && e.terminada ? " · " + d.valorCrupier : "";
+  const vj = e ? " · " + d.valorJugador : "";
+  const mesa = el("div", "mesa-juego mesa-bj");
+  mesa.appendChild(crearZapato());
+  mesa.appendChild(arcoTexto("BLACKJACK", "arco-bj"));
+  mesa.appendChild(fila("crupier", "Crupier" + vc, d.crupier.map(carta), HUECO_CARTA));
+  mesa.appendChild(fila("jugador", "Tú" + vj, d.jugador.map(carta), HUECO_CARTA));
+  cont.appendChild(mesa);
 }
 
 /* ---------- Dados ---------- */
@@ -131,10 +351,12 @@ function dado(n) {
 }
 
 function renderDados(e, cont) {
-  const d = e.datos;
-  if (!d.jugador) return renderGenerico(e, cont);
-  cont.appendChild(fila("jugador", "Tú · " + d.totalJugador, d.jugador.map(dado)));
-  cont.appendChild(fila("casa", "Casa · " + d.totalCasa, d.casa.map(dado)));
+  const d = e ? e.datos : {};
+  const mesa = el("div", "mesa-juego mesa-dados");
+  mesa.appendChild(el("div", "mesa-dados-titulo", "PISTA DE DADOS"));
+  mesa.appendChild(fila("casa", "Casa" + (d.totalCasa !== undefined ? " · " + d.totalCasa : ""), (d.casa || []).map(dado), HUECO_DADO));
+  mesa.appendChild(fila("jugador", "Tú" + (d.totalJugador !== undefined ? " · " + d.totalJugador : ""), (d.jugador || []).map(dado), HUECO_DADO));
+  cont.appendChild(mesa);
 }
 
 /* ---------- Tragamonedas ---------- */
@@ -676,6 +898,8 @@ function mostradorRaspa() {
 
 // Comprar = pagar el cartón (nueva ronda) y pedir el cartón raspable (acción "raspar").
 function comprarRaspa(precio) {
+  sesion.apuesta = precio;
+  gesto("apostar");
   ejecutar(async () => {
     const r = await api("/api/rondas", "POST", { juego: sesion.juego.id, monto: precio });
     await dibujarRonda(r);                      // cartón cubierto; si el paso siguiente fallara, queda el botón «Raspar»
@@ -855,6 +1079,7 @@ const DESCRIPCIONES = {
 };
 
 // Juegos con interfaz propia (el resto usa los botones y el formulario de apuesta genéricos)
+const INICIOS_MESA = { blackjack: renderBlackjack, dados: renderDados };   // mesa vacía antes de apostar
 const SIN_BOTONES = new Set(["ruleta_europea", "crash"]);   // dibujan ellos mismos sus acciones
 const FORMULARIO_PROPIO = new Set(["raspa"]);               // eligen el precio con su propio mostrador
 const PIE = {                                                // contenido extra debajo del resultado
@@ -880,7 +1105,11 @@ function irA(pantalla) {
 
 /* ---------- Estado de la pantalla ---------- */
 async function dibujarRonda(r) {
-  if (r.rondaId !== sesion.rondaId) sesion.vistas = {};   // ronda nueva: todo se anima
+  if (r.rondaId !== sesion.rondaId) {           // ronda nueva: todo se anima y tu apuesta queda sobre la mesa
+    sesion.vistas = {};
+    clearTimeout(sesion.temporizadorPila);
+    mostrarPila(sesion.apuesta, "Apostado", "", "todo");
+  }
   sesion.rondaId = r.rondaId;
   const e = r.estado;
 
@@ -910,21 +1139,23 @@ async function dibujarRonda(r) {
     res.textContent = e.resultado.mensaje + " · Pago: " + e.resultado.montoPago.toLocaleString("es") + " " + $("moneda").textContent;
   }
   $("apuesta").hidden = !e.terminada || FORMULARIO_PROPIO.has(sesion.juego.id);   // la apuesta solo se muestra entre rondas
+  if (e.terminada && e.resultado) efectoFinalPila(e.resultado);
 }
 
 function crearFichas(jugador) {
   const cont = $("fichas");
   cont.replaceChildren();
-  const min = jugador.apuestaMinima, max = jugador.apuestaMaxima;
-  [10, 50, 100, 500, max]
-    .filter((v, i, a) => v >= min && v <= max && a.indexOf(v) === i)
-    .forEach((v) => {
-      const b = el("button", "ficha", String(v));
-      b.type = "button";
-      b.setAttribute("aria-label", "Apostar " + v);
-      b.addEventListener("click", () => { $("monto").value = v; });
-      cont.appendChild(b);
-    });
+  SELECTOR_FICHAS.filter((v) => v <= jugador.apuestaMaxima).forEach((v) => {
+    const b = crearFicha(v, "ficha", "button");
+    b.type = "button";
+    b.setAttribute("aria-label", "Añadir una ficha de " + v);
+    b.addEventListener("click", () => agregarFicha(v));
+    cont.appendChild(b);
+  });
+  const limpiar = el("button", "secundario limpiar", "Limpiar");
+  limpiar.type = "button";
+  limpiar.addEventListener("click", () => { clearTimeout(sesion.temporizadorPila); sesion.fichas = {}; refrescarApuesta(); });
+  cont.appendChild(limpiar);
 }
 
 function abrirJuego(juego, jugador) {
@@ -940,8 +1171,14 @@ function abrirJuego(juego, jugador) {
   $("apuesta").hidden = FORMULARIO_PROPIO.has(juego.id);
   $("monto").min = jugador.apuestaMinima;
   $("monto").max = jugador.apuestaMaxima;
-  if (!$("monto").value) $("monto").value = jugador.apuestaMinima;
+  $("monto").value = "";
   crearFichas(jugador);
+  clearTimeout(sesion.temporizadorPila);
+  sesion.apuesta = 0;
+  sesion.fichas = {};
+  sesion.pilaPrevia = {};
+  mostrarPila(0, FORMULARIO_PROPIO.has(juego.id) ? "Elige tu cartón" : "Tu apuesta");
+  if (INICIOS_MESA[juego.id]) INICIOS_MESA[juego.id](null, $("tablero"));
   if (PIE[juego.id]) PIE[juego.id]({ terminada: true }, $("acciones"));
 }
 
@@ -970,15 +1207,32 @@ async function iniciar() {
     $("entrar").addEventListener("click", () => irA("lobby"));
     $("inicio").addEventListener("click", () => irA("portada"));
     $("volver").addEventListener("click", () => irA("lobby"));
+    construirBase();
+    $("apuesta").noValidate = true;             // validamos nosotros, con mensajes en español
+    $("monto").addEventListener("input", () => {   // si escribes el monto, la mesa lo reparte en fichas
+      clearTimeout(sesion.temporizadorPila);
+      sesion.fichas = fichasDeMonto(valorApuesta());
+      mostrarPila(valorApuesta(), "Tu apuesta");
+    });
     $("apuesta").addEventListener("submit", (ev) => {
       ev.preventDefault();
       const monto = Number($("monto").value);
+      const j = sesion.jugador;
       if (!Number.isInteger(monto)) return mostrarError("La apuesta debe ser un número entero.");
+      if (monto < j.apuestaMinima) return mostrarError("Apuesta mínima: " + j.apuestaMinima.toLocaleString("es") + ". Toca las fichas para apostar.");
+      if (monto > j.apuestaMaxima) return mostrarError("Apuesta máxima: " + j.apuestaMaxima.toLocaleString("es") + ".");
+      sesion.apuesta = monto;
+      gesto("apostar");
       ejecutar(() => api("/api/rondas", "POST", { juego: sesion.juego.id, monto }));
     });
   } catch (e) {
     mostrarError(e.message);
   }
 }
+
+// Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
+// Cuando ya no la necesites, borra estas dos líneas.
+const VERSION_FRONTEND = "v6 · mesa, manos y fichas";
+document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 
 iniciar();
