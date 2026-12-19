@@ -84,6 +84,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--oro-claro);
 .portada-centro > :nth-child(2) { animation-delay: .25s; }
 .portada-centro > :nth-child(3) { animation-delay: .5s; }
 .portada-centro > :nth-child(4) { animation-delay: .75s; }
+.portada-centro > :nth-child(5) { animation-delay: 1s; }
 @keyframes entrada { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* ---------- Barra superior ---------- */
@@ -437,7 +438,7 @@ main { max-width: 960px; margin: 0 auto; padding: 26px 18px 48px; }
 }
 
 /* Marca de versión del frontend */
-.version { position: fixed; right: 10px; bottom: 6px; margin: 0; font-size: .7rem; opacity: .45; pointer-events: none; }
+.version { position: fixed; left: 50%; transform: translateX(-50%); bottom: 6px; margin: 0; font-size: .7rem; opacity: .45; pointer-events: none; }
 
 
 /* ================= Mesa: manos, fichas, mesas de juego ================= */
@@ -580,3 +581,37 @@ button.ficha:active:not(:disabled) { transform: translateY(1px); }
   .pila.pierde .ficha-v { animation: none; opacity: .35; }
   button.ficha, button.ficha:hover { transition: none; transform: none; }
 }
+
+
+/* ================= Códigos y moneda ================= */
+.enlace-codigos {
+  display: block; margin: 16px auto 0; padding: 6px 14px;
+  background: none; box-shadow: none; border-radius: 4px;
+  font-family: var(--serif); font-size: 1.02rem; font-weight: 400; letter-spacing: .03em;
+  color: var(--oro-claro); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(217, 180, 90, .6);
+}
+.enlace-codigos:hover { color: #fff3c9; text-decoration-color: var(--oro-claro); }
+.cuenta .codigos-barra { margin: 0; padding: 4px 14px; font-size: .9rem; }
+
+.modal {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px;
+  background: rgba(10, 3, 18, .78); backdrop-filter: blur(3px);
+}
+.modal-caja {
+  width: min(420px, 100%); padding: 26px 26px 22px; text-align: center;
+  background: radial-gradient(ellipse at 50% 0%, #4a1d78, #230d3d 75%);
+  border: 3px solid var(--oro-oscuro); border-radius: 18px;
+  box-shadow: 0 0 0 2px var(--oro), 0 20px 50px rgba(0, 0, 0, .6);
+}
+.modal-caja h2 { margin: 0 0 6px; font-size: 1.6rem; color: var(--oro); }
+.modal-texto { margin: 0 0 16px; opacity: .85; }
+.codigos-form { display: flex; gap: 10px; }
+.codigos-form input {
+  flex: 1; min-width: 0; width: auto; padding: 12px; text-align: center;
+  font-family: var(--serif); font-size: 1.15rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase;
+}
+.codigos-mensaje { min-height: 3em; margin: 14px 0 8px; font-size: .95rem; }
+.codigos-mensaje.ok { color: var(--oro-claro); font-weight: 700; }
+.codigos-mensaje.error { color: #ff9aa9; }
+.modal-caja .secundario { margin: 0; }
+@media (max-width: 480px) { .codigos-form { flex-direction: column; } }

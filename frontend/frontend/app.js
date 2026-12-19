@@ -8,6 +8,11 @@
 */
 
 const $ = (id) => document.getElementById(id);
+
+// Moneda del casino. Para cambiarle el nombre, edita estas dos líneas.
+const MONEDA = "chelines";
+const MONEDA_SINGULAR = "chelín";
+function unidad(n) { return n === 1 ? MONEDA_SINGULAR : MONEDA; }
 const sesion = { juego: null, jugador: null, rondaId: null, vistas: {}, alSalir: [],
                  apuesta: 0, fichas: {}, pilaPrevia: {}, temporizadorPila: null };   // vistas = lo ya dibujado (para animar solo lo nuevo)
 const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -41,6 +46,7 @@ function bloquear(si) { document.querySelectorAll("#mesa button, #mesa input").f
 function ponerSaldo(n) {
   const s = $("saldo");
   s.textContent = n.toLocaleString("es");
+  $("moneda").textContent = unidad(n);
   if (saldoAnterior !== null && n !== saldoAnterior) {
     s.classList.remove("sube", "baja");
     void s.offsetWidth;                         // reinicia la animación
@@ -130,7 +136,7 @@ function mostrarPila(monto, etiqueta, clase, animar) {
   sesion.pilaPrevia = nuevas;
   const placa = el("div", "pila-placa");
   placa.appendChild(el("span", "pila-etiqueta", etiqueta || "Tu apuesta"));
-  placa.appendChild(el("strong", null, monto > 0 ? monto.toLocaleString("es") + " " + $("moneda").textContent : "—"));
+  placa.appendChild(el("strong", null, monto > 0 ? monto.toLocaleString("es") + " " + unidad(monto) : "—"));
   pila.replaceChildren(fichas, placa);
 }
 
@@ -873,13 +879,12 @@ function mostradorRaspa() {
   caja.appendChild(el("h3", null, "Elige tu cartón"));
   const fila = el("div", "boletos");
   const j = sesion.jugador;
-  const moneda = $("moneda").textContent;
   RASPA_NIVELES.forEach((n) => {
     const b = el("button", "boleto " + n.id);
     b.type = "button";
     b.appendChild(arteBoleto(n));
     b.appendChild(el("span", "boleto-nombre", n.nombre));
-    b.appendChild(el("span", "boleto-precio", n.precio.toLocaleString("es") + " " + moneda));
+    b.appendChild(el("span", "boleto-precio", n.precio.toLocaleString("es") + " " + unidad(n.precio)));
     b.appendChild(el("span", "boleto-texto", "Premio máximo ×" + n.max));
     const fuera = !!j && (n.precio < j.apuestaMinima || n.precio > j.apuestaMaxima);
     if (fuera) {
@@ -1086,6 +1091,112 @@ const PIE = {                                                // contenido extra 
   raspa: (e, cont) => { if (e.terminada) cont.appendChild(mostradorRaspa()); },
 };
 
+/* ---------- Códigos promocionales ---------- */
+// Ventana emergente para canjear códigos. Se abre desde la portada y desde la selección de juegos.
+const codigosUI = { abierto: false, origen: null };
+
+function mensajeCodigo(texto, tipo) {
+  const m = $("codigos-mensaje");
+  m.textContent = texto;
+  m.className = "codigos-mensaje" + (tipo ? " " + tipo : "");
+}
+
+function abrirCodigos(origen) {
+  construirCodigos();
+  codigosUI.origen = origen || document.activeElement;
+  codigosUI.abierto = true;
+  $("codigos").hidden = false;
+  $("codigo-entrada").value = "";
+  mensajeCodigo("");
+  $("codigo-entrada").focus();
+}
+
+function cerrarCodigos() {
+  if (!codigosUI.abierto) return;
+  codigosUI.abierto = false;
+  $("codigos").hidden = true;
+  if (codigosUI.origen && codigosUI.origen.focus) codigosUI.origen.focus();
+}
+
+async function canjearCodigo() {
+  const escrito = $("codigo-entrada").value.trim();
+  if (!escrito) return mensajeCodigo("Escribe un código.", "error");
+  const boton = $("codigos-canjear");
+  boton.disabled = true;
+  try {
+    const r = await api("/api/codigos", "POST", { codigo: escrito });
+    try { ponerSaldo((await api("/api/jugador")).saldo); } catch (e) { /* el saldo se actualizará en la próxima acción */ }
+    mensajeCodigo("¡Código " + escrito.toUpperCase() + " canjeado! +" + r.monto.toLocaleString("es") + " " + unidad(r.monto) + ".", "ok");
+    $("codigo-entrada").value = "";
+  } catch (e) {
+    const sinRuta = /ruta|404|not found/i.test(e.message);
+    mensajeCodigo(sinRuta
+      ? "El servidor aún no tiene los códigos conectados (falta añadir la ruta en Servidor.java)."
+      : e.message, "error");
+  } finally {
+    boton.disabled = false;
+    $("codigo-entrada").focus();
+  }
+}
+
+function construirCodigos() {
+  if ($("codigos")) return;
+  const fondo = el("div", "modal");
+  fondo.id = "codigos";
+  fondo.hidden = true;
+  const caja = el("div", "modal-caja");
+  caja.setAttribute("role", "dialog");
+  caja.setAttribute("aria-modal", "true");
+  caja.setAttribute("aria-labelledby", "codigos-titulo");
+  const titulo = el("h2", null, "Introducir código");
+  titulo.id = "codigos-titulo";
+  const form = el("form", "codigos-form");
+  form.noValidate = true;
+  const entrada = el("input");
+  entrada.id = "codigo-entrada";
+  entrada.type = "text";
+  entrada.maxLength = 40;
+  entrada.autocomplete = "off";
+  entrada.spellcheck = false;
+  entrada.placeholder = "CÓDIGO";
+  entrada.setAttribute("aria-label", "Código");
+  const canjear = el("button", null, "Canjear");
+  canjear.id = "codigos-canjear";
+  canjear.type = "submit";
+  form.append(entrada, canjear);
+  const mensaje = el("p", "codigos-mensaje");
+  mensaje.id = "codigos-mensaje";
+  mensaje.setAttribute("role", "status");
+  const cerrar = el("button", "secundario", "Cerrar");
+  cerrar.type = "button";
+  caja.append(titulo, el("p", "modal-texto", "Escribe un código promocional para recibir " + MONEDA + "."), form, mensaje, cerrar);
+  fondo.appendChild(caja);
+  document.body.appendChild(fondo);
+
+  form.addEventListener("submit", (ev) => { ev.preventDefault(); canjearCodigo(); });
+  cerrar.addEventListener("click", cerrarCodigos);
+  fondo.addEventListener("click", (ev) => { if (ev.target === fondo) cerrarCodigos(); });
+  document.addEventListener("keydown", (ev) => {
+    if (!codigosUI.abierto) return;
+    if (ev.key === "Escape") return cerrarCodigos();
+    if (ev.key === "Tab") {                     // el foco se queda dentro de la ventana
+      const orden = [entrada, canjear, cerrar].filter((x) => !x.disabled);
+      const i = orden.indexOf(document.activeElement);
+      const siguiente = orden[(i + (ev.shiftKey ? orden.length - 1 : 1)) % orden.length];
+      ev.preventDefault();
+      siguiente.focus();
+    }
+  });
+}
+
+function prepararCodigos() {
+  construirCodigos();
+  ["abrir-codigos", "codigos-barra"].forEach((id) => {
+    const b = $(id);
+    if (b) b.addEventListener("click", () => abrirCodigos(b));
+  });
+}
+
 /* ---------- Pantallas: portada → lobby → mesa ---------- */
 function salirDePantalla() {                    // corta animaciones y esperas pendientes al cambiar de pantalla
   detenerCrash();
@@ -1098,6 +1209,7 @@ function irA(pantalla) {
   $("barra").hidden = pantalla === "portada";
   $("principal").hidden = pantalla === "portada";
   $("lobby").hidden = pantalla !== "lobby";
+  if ($("codigos-barra")) $("codigos-barra").hidden = pantalla !== "lobby";
   $("mesa").hidden = pantalla !== "mesa";
   mostrarError("");
   window.scrollTo(0, 0);
@@ -1136,7 +1248,7 @@ async function dibujarRonda(r) {
   res.hidden = !(e.terminada && e.resultado);
   if (!res.hidden) {
     res.className = "resultado " + e.resultado.tipo.toLowerCase();
-    res.textContent = e.resultado.mensaje + " · Pago: " + e.resultado.montoPago.toLocaleString("es") + " " + $("moneda").textContent;
+    res.textContent = e.resultado.mensaje + " · Pago: " + e.resultado.montoPago.toLocaleString("es") + " " + unidad(e.resultado.montoPago);
   }
   $("apuesta").hidden = !e.terminada || FORMULARIO_PROPIO.has(sesion.juego.id);   // la apuesta solo se muestra entre rondas
   if (e.terminada && e.resultado) efectoFinalPila(e.resultado);
@@ -1186,8 +1298,8 @@ async function iniciar() {
   try {
     const jugador = await api("/api/jugador");
     const juegos = await api("/api/juegos");
-    $("moneda").textContent = jugador.moneda;
-    $("rol").textContent = jugador.ilimitado ? "ADMIN · fichas ilimitadas" : "JUGADOR";
+    $("moneda").textContent = MONEDA;
+    $("rol").textContent = jugador.ilimitado ? "ADMIN · " + MONEDA + " ilimitados" : "JUGADOR";
     ponerSaldo(jugador.saldo);
 
     juegos.forEach((j) => {
@@ -1232,7 +1344,8 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v6 · mesa, manos y fichas";
+const VERSION_FRONTEND = "v7 · chelines y códigos";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
+prepararCodigos();
 
 iniciar();

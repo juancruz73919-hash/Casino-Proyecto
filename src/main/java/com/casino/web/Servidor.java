@@ -1,6 +1,8 @@
 package com.casino.web;
 
 import com.casino.aleatorio.GeneradorReal;
+import com.casino.codigos.CanjeadorCodigos;
+import com.casino.codigos.CodigosHandler;
 import com.casino.juegos.JuegosDisponibles;
 import com.casino.juegos.RegistroJuegos;
 import com.casino.modelo.Jugador;
@@ -39,13 +41,17 @@ public class Servidor {
         Path frontend = null;
         if (args.length > 0) {
             frontend = Path.of(args[0]).toAbsolutePath().normalize();
+            Path anidado = frontend.resolve("frontend");
+            if (!Files.isRegularFile(frontend.resolve("index.html")) && Files.isRegularFile(anidado.resolve("index.html"))) {
+                frontend = anidado;
+            }
         } else {
             try {
                 Path ubicacionClases = Path.of(Servidor.class.getProtectionDomain()
                         .getCodeSource().getLocation().toURI());
                 for (Path directorio = ubicacionClases; directorio != null; directorio = directorio.getParent()) {
-                    Path candidato = directorio.resolve("frontend");
-                    if (Files.isDirectory(candidato)) {
+                    Path candidato = encontrarFrontend(directorio);
+                    if (candidato != null) {
                         frontend = candidato;
                         break;
                     }
@@ -57,14 +63,14 @@ public class Servidor {
         if (frontend == null) {
             Path directorio = Path.of("").toAbsolutePath();
             for (int i = 0; i < 5 && directorio != null; i++, directorio = directorio.getParent()) {
-                Path candidato = directorio.resolve("frontend");
-                if (Files.isDirectory(candidato)) {
+                Path candidato = encontrarFrontend(directorio);
+                if (candidato != null) {
                     frontend = candidato;
                     break;
                 }
             }
         }
-        if (frontend == null || !Files.isDirectory(frontend)) {
+        if (frontend == null || !Files.isRegularFile(frontend.resolve("index.html"))) {
             System.err.println("No encuentro la carpeta 'frontend'. Ejecuta desde la raíz del proyecto o pásala como primer argumento.");
             System.exit(1);
         }
@@ -80,11 +86,22 @@ public class Servidor {
         } catch (BindException e) {
             throw new IOException("El puerto " + puerto + " ya está ocupado. Cierra el servidor anterior o usa otro puerto.", e);
         }
+        CanjeadorCodigos canjeador = new CanjeadorCodigos(monto -> jugador.getBilletera().depositar(monto));
+        http.createContext("/api/codigos", new CodigosHandler(canjeador));
         http.createContext("/api", new ApiHandler(jugador, registro, servicio));
         http.createContext("/", new ArchivosEstaticos(frontend));
         http.setExecutor(Executors.newFixedThreadPool(8));
         http.start();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> http.stop(0)));
         System.out.println("Casino listo en http://localhost:" + puerto + "  (frontend: " + frontend.toAbsolutePath() + ")");
+    }
+
+    private static Path encontrarFrontend(Path directorio) {
+        Path candidato = directorio.resolve("frontend");
+        if (Files.isRegularFile(candidato.resolve("index.html"))) {
+            return candidato;
+        }
+        Path anidado = candidato.resolve("frontend");
+        return Files.isRegularFile(anidado.resolve("index.html")) ? anidado : null;
     }
 }
