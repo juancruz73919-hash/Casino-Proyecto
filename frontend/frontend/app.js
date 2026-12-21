@@ -13,6 +13,14 @@ const $ = (id) => document.getElementById(id);
 const MONEDA = "chelines";
 const MONEDA_SINGULAR = "chelín";
 function unidad(n) { return n === 1 ? MONEDA_SINGULAR : MONEDA; }
+
+// El sonido es un extra: si no hay audio (o sonido.js no cargó), el juego sigue igual.
+function sonar(nombre, opciones) {
+  try { if (typeof Sonido !== "undefined") Sonido.tocar(nombre, opciones); } catch (e) { /* sin audio */ }
+}
+function motor(accion, multiplicador) {         // el ruido continuo del cohete
+  try { if (typeof Sonido !== "undefined") Sonido.motor[accion](multiplicador); } catch (e) { /* sin audio */ }
+}
 const sesion = { juego: null, jugador: null, rondaId: null, vistas: {}, alSalir: [],
                  apuesta: 0, fichas: {}, pilaPrevia: {}, temporizadorPila: null };   // vistas = lo ya dibujado (para animar solo lo nuevo)
 const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -152,6 +160,7 @@ function agregarFicha(valor) {
   if (valorApuesta() + valor > max) return mostrarError("La apuesta máxima es " + max.toLocaleString("es") + ".");
   mostrarError("");
   gesto("apostar");
+  sonar("ficha");
   if (sumaFichas() !== valorApuesta()) sesion.fichas = fichasDeMonto(valorApuesta());   // por si escribiste el monto a mano
   sesion.fichas[valor] = (sesion.fichas[valor] || 0) + 1;
   refrescarApuesta(true);
@@ -162,17 +171,36 @@ function quitarFicha(valor) {                   // tocar un montón de la mesa q
   clearTimeout(sesion.temporizadorPila);
   if (!sesion.fichas[valor]) return;
   sesion.fichas[valor]--;
+  sonar("ficha", { suave: true });
   refrescarApuesta();
 }
 
 // Lo que pasa con las fichas al terminar la ronda: premio, devolución o la casa se las lleva
 function efectoFinalPila(res) {
+  if (sesion.vistas.finalPila === sesion.rondaId) return;   // si se dibuja dos veces la misma ronda, solo suena una
+  sesion.vistas.finalPila = sesion.rondaId;
   clearTimeout(sesion.temporizadorPila);
   const pago = res.montoPago, apostado = sesion.apuesta || 0;
-  if (pago > apostado) mostrarPila(pago, "Premio", "gana", "todo");
-  else if (pago === apostado && pago > 0) mostrarPila(pago, "Devuelto", "empate", "todo");
-  else if (pago > 0) mostrarPila(pago, "Te devuelven", "parcial", "todo");
-  else mostrarPila(apostado, "Apuesta perdida", "pierde");
+  const razon = apostado > 0 ? pago / apostado : 1;
+  if (pago > apostado) {                        // el crupier te paga: las fichas llegan volando
+    mostrarPila(pago, "Premio", "gana", "todo");
+    if (!reducir && $("pila")) $("pila").classList.add("llegando");
+    gestoCrupier("pagar");
+    sonar("ganar", { intensidad: razon >= 25 ? 3 : razon >= 5 ? 2 : 1 });
+    volarFichas(pago, () => { if ($("pila")) $("pila").classList.remove("llegando"); });
+  } else if (pago === apostado && pago > 0) {
+    mostrarPila(pago, "Devuelto", "empate", "todo");
+    gestoCrupier("pagar");
+    sonar("empate");
+  } else if (pago > 0) {
+    mostrarPila(pago, "Te devuelven", "parcial", "todo");
+    gestoCrupier("pagar");
+    sonar("empate");
+  } else {                                      // el crupier recoge tu apuesta
+    mostrarPila(apostado, "Apuesta perdida", "pierde");
+    gestoCrupier("recoger");
+    sonar("perder");
+  }
   sesion.temporizadorPila = setTimeout(() => {
     if (!sesion.juego) return;
     mostrarPila(valorApuesta(), FORMULARIO_PROPIO.has(sesion.juego.id) ? "Elige tu cartón" : "Tu apuesta");
@@ -250,6 +278,137 @@ function construirBase() {
   [izq, der].forEach((m) => m.addEventListener("animationend", () => m.classList.remove(...CLASES_GESTO)));
 }
 
+/* ---------- Crupier ---------- */
+// Un crupier con antifaz dorado y guantes blancos, al otro lado de la mesa: reparte, paga y recoge.
+function crearBusto() {
+  const s = svg("svg", { viewBox: "0 0 200 130", class: "crupier-busto", "aria-hidden": "true" });
+  const add = (etiqueta, atributos) => s.appendChild(svg(etiqueta, atributos));
+  add("path", { d: "M18 130 L30 92 Q40 74 72 68 L128 68 Q160 74 170 92 L182 130 Z", class: "cr-chaleco" });
+  add("path", { d: "M84 68 L100 118 L116 68 Z", class: "cr-camisa" });
+  add("path", { d: "M84 68 L92 62 L100 74 Z M116 68 L108 62 L100 74 Z", class: "cr-camisa" });
+  [96, 106, 116].forEach((y) => add("circle", { cx: 100, cy: y, r: 2.3, class: "cr-oro" }));
+  add("path", { d: "M100 77 L82 68 L82 85 Z M100 77 L118 68 L118 85 Z", class: "cr-pajarita" });
+  add("circle", { cx: 100, cy: 77, r: 4, class: "cr-pajarita" });
+  add("rect", { x: 91, y: 52, width: 18, height: 18, rx: 4, class: "cr-cabeza" });
+  add("ellipse", { cx: 100, cy: 34, rx: 24, ry: 29, class: "cr-cabeza" });
+  add("path", { d: "M75 32 Q100 22 125 32 Q123 47 109 45 Q100 40 91 45 Q77 47 75 32 Z", class: "cr-antifaz" });
+  add("ellipse", { cx: 90, cy: 36, rx: 5, ry: 3.2, class: "cr-ojo" });
+  add("ellipse", { cx: 110, cy: 36, rx: 5, ry: 3.2, class: "cr-ojo" });
+  add("path", { d: "M76 28 Q78 6 100 5 Q122 6 124 28 Q112 14 100 14 Q88 14 76 28 Z", class: "cr-pelo" });
+  return s;
+}
+
+function crearManoCrupier(lado) {               // lado = en qué lado de la pantalla está
+  const caja = el("div", "crupier-mano " + lado);
+  caja.id = "crupier-" + lado;
+  const giro = el("div", "crupier-guante");      // el guante se gira para que los dedos apunten a la mesa
+  giro.appendChild(crearGuante(lado === "izq" ? "der" : "izq"));
+  caja.appendChild(giro);
+  return caja;
+}
+
+const CLASES_CRUPIER = ["c-repartir", "c-pagar", "c-recoger"];
+function gestoCrupier(tipo) {                   // repartir · pagar · recoger
+  if (reducir) return;
+  (tipo === "repartir" ? ["crupier-der"] : ["crupier-izq", "crupier-der"]).forEach((id) => {
+    const m = $(id);
+    if (!m) return;
+    m.classList.remove(...CLASES_CRUPIER);
+    void m.offsetWidth;
+    m.classList.add("c-" + tipo);
+  });
+}
+
+function construirCrupier() {
+  const fieltro = document.querySelector(".fieltro");
+  const titulo = $("titulo");
+  if (!fieltro || !titulo || $("crupier")) return;
+  const zona = el("div", "crupier-zona");
+  zona.id = "crupier";
+  const izq = crearManoCrupier("izq"), der = crearManoCrupier("der");
+  zona.append(izq, crearBusto(), der);
+  fieltro.insertBefore(zona, titulo);
+  [izq, der].forEach((m) => m.addEventListener("animationend", () => m.classList.remove(...CLASES_CRUPIER)));
+}
+
+// Las fichas del premio salen de las manos del crupier y caen en tu círculo de apuesta
+function volarFichas(monto, alLlegar) {
+  const origen = $("crupier"), destino = $("pila");
+  if (reducir || !origen || !destino || !destino.animate) { if (alLlegar) alLlegar(); return; }
+  const a = origen.getBoundingClientRect(), b = destino.getBoundingClientRect();
+  const x0 = a.left + a.width / 2, y0 = a.top + a.height - 8;
+  const x1 = b.left + b.width / 2, y1 = b.top + Math.min(b.height / 2, 70);
+  const valores = [];
+  descomponer(monto).forEach(({ valor, cantidad }) => { for (let i = 0; i < Math.min(cantidad, 3); i++) valores.push(valor); });
+  const usadas = valores.slice(0, 7);
+  usadas.forEach((valor, i) => {
+    const f = crearFicha(valor, "volando");
+    f.style.left = (x0 - 27) + "px";
+    f.style.top = (y0 - 27) + "px";
+    document.body.appendChild(f);
+    const anim = f.animate([
+      { transform: "translate(0, 0) scale(.8)", opacity: 0 },
+      { transform: "translate(" + ((x1 - x0) * 0.5) + "px, " + ((y1 - y0) * 0.5 - 40) + "px) scale(1.05) rotate(180deg)", opacity: 1, offset: 0.55 },
+      { transform: "translate(" + (x1 - x0) + "px, " + (y1 - y0) + "px) scale(1) rotate(360deg)", opacity: 1 },
+    ], { duration: 650, delay: i * 80, easing: "ease-in-out", fill: "backwards" });
+    anim.onfinish = () => { f.remove(); sonar("ficha", { suave: true }); };
+  });
+  setTimeout(() => { if (alLlegar) alLlegar(); }, 700 + usadas.length * 80);
+}
+
+/* ---------- Controles de sonido ---------- */
+function iconoSonido(tipo) {
+  const s = svg("svg", { viewBox: "0 0 24 24", class: "icono-sonido", "aria-hidden": "true" });
+  if (tipo === "efectos") {
+    s.appendChild(svg("polygon", { points: "3,9 7,9 12,5 12,19 7,15 3,15", class: "ic-relleno" }));
+    s.appendChild(svg("path", { d: "M15.5 9 Q18 12 15.5 15", class: "ic-linea" }));
+    s.appendChild(svg("path", { d: "M18 6.5 Q22.5 12 18 17.5", class: "ic-linea" }));
+  } else {
+    s.appendChild(svg("path", { d: "M9 17 V5 L19 3 V15", class: "ic-linea" }));
+    s.appendChild(svg("circle", { cx: 7, cy: 17.5, r: 2.6, class: "ic-relleno" }));
+    s.appendChild(svg("circle", { cx: 17, cy: 15.5, r: 2.6, class: "ic-relleno" }));
+  }
+  s.appendChild(svg("line", { x1: 4, y1: 21, x2: 21, y2: 3, class: "tachado" }));
+  return s;
+}
+
+function actualizarControlesSonido() {
+  const e = typeof Sonido !== "undefined" ? Sonido.estado() : { efectos: false, musica: false };
+  [["efectos", "Efectos de sonido", e.efectos, "activados", "desactivados"],
+   ["musica", "Música", e.musica, "activada", "desactivada"]].forEach(([clase, nombre, activo, si, no]) => {
+    document.querySelectorAll(".sonido-btn." + clase).forEach((b) => {
+      b.setAttribute("aria-pressed", String(activo));
+      b.title = nombre + ": " + (activo ? si : no);
+      b.setAttribute("aria-label", b.title);
+    });
+  });
+}
+
+function crearControlesSonido() {
+  const caja = el("div", "sonido-controles");
+  [["efectos", "alternarEfectos"], ["musica", "alternarMusica"]].forEach(([clase, metodo]) => {
+    const b = el("button", "sonido-btn " + clase);
+    b.type = "button";
+    b.appendChild(iconoSonido(clase));
+    b.addEventListener("click", () => { Sonido[metodo](); actualizarControlesSonido(); });
+    caja.appendChild(b);
+  });
+  return caja;
+}
+
+function construirControlesSonido() {           // uno en la barra y otro en la portada
+  if (typeof Sonido === "undefined") return;
+  const cuenta = document.querySelector(".cuenta");
+  if (cuenta) cuenta.prepend(crearControlesSonido());
+  const portada = $("portada");
+  if (portada) {
+    const c = crearControlesSonido();
+    c.classList.add("en-portada");
+    portada.appendChild(c);
+  }
+  actualizarControlesSonido();
+}
+
 function rutaAccion(rondaId) { return "/api/rondas/" + encodeURIComponent(rondaId) + "/accion"; }
 
 // Envía una acción de la ronda actual (con el bloqueo y los errores de ejecutar).
@@ -265,11 +424,20 @@ function fila(clave, titulo, piezas, hueco) {
   const b = el("div", "mano");
   b.appendChild(el("h3", null, titulo));
   const f = el("div", "cartas");
-  let orden = 0;
+  let orden = 0, repartio = false;
   piezas.forEach((p, i) => {
-    if (!reducir && previas[i] !== p.dataset.k) {
-      p.classList.add("nueva");
-      p.style.animationDelay = (orden++ * 120) + "ms";
+    if (previas[i] !== p.dataset.k) {            // pieza nueva en la mesa
+      const retraso = orden++ * 120;
+      if (!reducir) {
+        p.classList.add("nueva");
+        p.style.animationDelay = retraso + "ms";
+      }
+      if (p.classList.contains("carta")) {
+        setTimeout(() => sonar("carta"), retraso);
+        if (!repartio) { repartio = true; gestoCrupier("repartir"); }
+      } else if (p.classList.contains("dado") && orden === 1) {
+        setTimeout(() => sonar("dado"), clave === "casa" ? 450 : 0);   // un estruendo por tirada
+      }
     }
     f.appendChild(p);
   });
@@ -411,12 +579,16 @@ function renderTragamonedas(e, cont) {
   return new Promise((resolver) => {
     nodos.forEach((n, i) => {
       n.classList.add("girando");
-      const giro = setInterval(() => ponerSimbolo(n, CLAVES_SLOT[Math.floor(Math.random() * CLAVES_SLOT.length)]), 70);
+      const giro = setInterval(() => {
+        ponerSimbolo(n, CLAVES_SLOT[Math.floor(Math.random() * CLAVES_SLOT.length)]);
+        if (i === 0) sonar("giro");
+      }, 70);
       setTimeout(() => {
         clearInterval(giro);
         n.classList.remove("girando");
         ponerSimbolo(n, final[i]);
         n.classList.add("para");
+        sonar("parada");
         if (i === nodos.length - 1) { cerrar(); resolver(); }
       }, 900 + i * 450);
     });
@@ -491,6 +663,7 @@ function animarRueda(rueda, indice, total, clave) {
     return null;
   }
   void rueda.offsetWidth;                       // fija el punto de partida para que la transición arranque
+  sonar("rueda", { dur: 4.2, ticks: 5 * total + indice });
   rueda.style.transition = "transform 4.2s cubic-bezier(.12, .6, .12, 1)";
   rueda.style.transform = "rotate(" + destino + "deg)";
   return new Promise((resolver) => setTimeout(resolver, 4400));
@@ -549,6 +722,7 @@ function renderCarreras(e, cont) {
     let k = 0;
     const reloj = setInterval(() => {
       poner(k++);
+      sonar("casco");
       if (k >= d.pasos.length) {
         clearInterval(reloj);
         setTimeout(() => { cerrar(); resolver(); }, 450);
@@ -599,6 +773,7 @@ function renderRuletaEuropea(e, cont) {
     b.style.gridRow = String(fila);
     b.addEventListener("click", () => {
       if (e.terminada) return;
+      sonar("ficha", { suave: true });
       Object.values(celdas).forEach((c) => c.classList.remove("sel"));
       b.classList.add("sel");
       sesion.vistas.eleccion = nombre;
@@ -642,6 +817,7 @@ function renderRuletaEuropea(e, cont) {
 /* ---------- Cohete (crash) ---------- */
 let crashActivo = null;
 function detenerCrash() {
+  motor("detener");
   if (crashActivo) { crashActivo.vivo = false; crashActivo = null; }
 }
 function formatoX(centesimas) { return "×" + (centesimas / 100).toFixed(2); }
@@ -739,6 +915,10 @@ function renderCrash(e, cont) {
 
   if (e.terminada) {                            // ronda cerrada: se dibuja el resultado final
     const caidaT = Math.log(d.caida / 100) / k;
+    if (sesion.vistas.sonidoCohete !== sesion.rondaId) {   // suena una sola vez por ronda
+      sesion.vistas.sonidoCohete = sesion.rondaId;
+      sonar(d.cobro !== undefined ? "ding" : "explosion");
+    }
     if (d.cobro !== undefined) {
       marcador.textContent = formatoX(d.cobro);
       marcador.classList.add("cobrado");
@@ -771,6 +951,7 @@ function renderCrash(e, cont) {
   crashActivo = ctrl;
   let base = performance.now() - d.tiempoMs;    // instante local en que despega el cohete
   let enviado = false, consultando = false, ultima = 0;
+  let ultimoBip = null, despegado = false;
 
   const retirar = () => {
     if (enviado || !ctrl.vivo) return;
@@ -798,10 +979,14 @@ function renderCrash(e, cont) {
     const centi = t < 0 ? 100 : Math.floor(Math.exp(k * t) * 100);
     marcador.textContent = formatoX(centi);
     if (t < 0) {
+      const faltan = Math.ceil(-t);
+      if (faltan !== ultimoBip) { ultimoBip = faltan; sonar("bip"); }   // 3, 2, 1
       estado.textContent = "Despegue en " + (-t).toFixed(1) + " s";
       boton.textContent = "Retirar";
       boton.classList.add("inactivo");
     } else {
+      if (!despegado) { despegado = true; sonar("despegue"); motor("iniciar"); }
+      motor("ajustar", centi / 100);                // el motor suena más agudo al subir
       estado.textContent = "En vuelo";
       boton.textContent = "Retirar " + formatoX(centi);
       boton.classList.toggle("inactivo", enviado);
@@ -905,6 +1090,7 @@ function mostradorRaspa() {
 function comprarRaspa(precio) {
   sesion.apuesta = precio;
   gesto("apostar");
+  sonar("fichas");
   ejecutar(async () => {
     const r = await api("/api/rondas", "POST", { juego: sesion.juego.id, monto: precio });
     await dibujarRonda(r);                      // cartón cubierto; si el paso siguiente fallara, queda el botón «Raspar»
@@ -990,6 +1176,7 @@ function renderRaspa(e, cont) {
   lienzo.className = "raspa-lienzo";
   const marcarPremio = () => {
     if (!d.premio) return;
+    sonar("brillo");
     celdas.forEach((c, i) => { if (casillas[i] === d.premio) c.classList.add("premio"); });
     if (filas[d.premio]) filas[d.premio].classList.add("premio");
   };
@@ -1014,7 +1201,7 @@ function renderRaspa(e, cont) {
   g.lineJoin = "round";
 
   return new Promise((resolver) => {
-    let listo = false, rascando = false, ultimo = null, movimientos = 0;
+    let listo = false, rascando = false, ultimo = null, movimientos = 0, ultimoRoce = 0;
     const ayuda = el("p", "raspa-ayuda", "Raspa con el mouse (o con el dedo) para descubrir las figuras.");
     const boton = el("button", "secundario", "Revelar todo");
     boton.type = "button";
@@ -1045,6 +1232,11 @@ function renderRaspa(e, cont) {
     };
     const raspar = (ev) => {
       const [x, y] = punto(ev);
+      const ahora = performance.now();
+      if (ahora - ultimoRoce > 45) {              // un roce cada instante, no uno por píxel
+        ultimoRoce = ahora;
+        sonar("raspar", { fuerza: ultimo ? Math.min(2, 0.5 + Math.hypot(x - ultimo[0], y - ultimo[1]) / 30) : 1 });
+      }
       g.beginPath();
       g.moveTo(ultimo ? ultimo[0] : x, ultimo ? ultimo[1] : y);
       g.lineTo(x + 0.01, y);
@@ -1128,7 +1320,9 @@ async function canjearCodigo() {
     try { ponerSaldo((await api("/api/jugador")).saldo); } catch (e) { /* el saldo se actualizará en la próxima acción */ }
     mensajeCodigo("¡Código " + escrito.toUpperCase() + " canjeado! +" + r.monto.toLocaleString("es") + " " + unidad(r.monto) + ".", "ok");
     $("codigo-entrada").value = "";
+    sonar("monedas");
   } catch (e) {
+    sonar("error");
     const sinRuta = /ruta|404|not found/i.test(e.message);
     mensajeCodigo(sinRuta
       ? "El servidor aún no tiene los códigos conectados (falta añadir la ruta en Servidor.java)."
@@ -1266,7 +1460,12 @@ function crearFichas(jugador) {
   });
   const limpiar = el("button", "secundario limpiar", "Limpiar");
   limpiar.type = "button";
-  limpiar.addEventListener("click", () => { clearTimeout(sesion.temporizadorPila); sesion.fichas = {}; refrescarApuesta(); });
+  limpiar.addEventListener("click", () => {
+    clearTimeout(sesion.temporizadorPila);
+    if (sumaFichas() > 0) sonar("fichas");
+    sesion.fichas = {};
+    refrescarApuesta();
+  });
   cont.appendChild(limpiar);
 }
 
@@ -1311,12 +1510,12 @@ async function iniciar() {
       b.appendChild(el("span", "nombre", j.nombre));
       b.appendChild(el("span", "descripcion", DESCRIPCIONES[j.id] || "Prueba tu suerte en esta mesa."));
       b.appendChild(el("span", "jugar", "Jugar"));
-      b.addEventListener("click", () => abrirJuego(j, jugador));
+      b.addEventListener("click", () => { sonar("tic"); abrirJuego(j, jugador); });
       $("juegos").appendChild(b);
     });
 
     $("entrar").disabled = false;               // la portada solo deja entrar cuando el servidor respondió
-    $("entrar").addEventListener("click", () => irA("lobby"));
+    $("entrar").addEventListener("click", () => { sonar("entrar"); irA("lobby"); });
     $("inicio").addEventListener("click", () => irA("portada"));
     $("volver").addEventListener("click", () => irA("lobby"));
     construirBase();
@@ -1335,6 +1534,7 @@ async function iniciar() {
       if (monto > j.apuestaMaxima) return mostrarError("Apuesta máxima: " + j.apuestaMaxima.toLocaleString("es") + ".");
       sesion.apuesta = monto;
       gesto("apostar");
+      sonar("fichas");
       ejecutar(() => api("/api/rondas", "POST", { juego: sesion.juego.id, monto }));
     });
   } catch (e) {
@@ -1344,8 +1544,10 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v7 · chelines y códigos";
+const VERSION_FRONTEND = "v8 · crupier y sonido";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
+construirCrupier();
+construirControlesSonido();
 
 iniciar();
