@@ -33,6 +33,11 @@ public class CodigosHandler implements HttpHandler {
                 enviar(intercambio, 405, "{\"error\":\"Usa POST.\"}");
                 return;
             }
+            String tipo = intercambio.getRequestHeaders().getFirst("Content-Type");
+            if (tipo == null || !tipo.toLowerCase().startsWith("application/json")) {
+                enviar(intercambio, 415, "{\"error\":\"Content-Type debe ser application/json\"}");   // frena peticiones de otras webs
+                return;
+            }
             String cuerpo = new String(intercambio.getRequestBody().readNBytes(4096), StandardCharsets.UTF_8);
             Matcher m = CODIGO.matcher(cuerpo);
             String codigo = m.find() ? m.group(1) : "";
