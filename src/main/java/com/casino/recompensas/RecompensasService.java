@@ -106,6 +106,12 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         // Racha: ganar la sube, perder la apaga y empatar la deja igual
         if (ganancia > 0) {
             racha++;
+            int multiplicador = Niveles.multiplicador(nivel);
+            long porNivel = ganancia * (multiplicador - 100) / 100;
+            if (porNivel > 0) {
+                billetera.depositar(porNivel);
+                novedades.add(novedad("multiplicador", "monto", porNivel, "centesimas", multiplicador));
+            }
             mejorRacha = Math.max(mejorRacha, racha);
             int porcentaje = porcentajeRacha(racha);
             long bono = Math.min(BONO_RACHA_MAXIMO, ganancia * porcentaje / 100);
@@ -159,6 +165,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     }
 
     private void sumarExperiencia(long puntos) {
+        novedades.add(novedad("xp", "puntos", puntos));
         xp += puntos;
         while (xp >= Niveles.xpParaSubir(nivel)) {
             xp -= Niveles.xpParaSubir(nivel);
@@ -168,7 +175,9 @@ public class RecompensasService implements ObservadorRondas, Guardable {
             billetera.depositar(premio);
             long ahora = Niveles.apuestaMaxima(nivel);
             novedades.add(novedad("nivel", "nivel", nivel, "titulo", Niveles.titulo(nivel), "monto", premio,
-                    "nuevoLimite", ahora > antes ? ahora : 0L, "jefe", nivel % JEFE_CADA == 0));
+                    "nuevoLimite", ahora > antes ? ahora : 0L,
+                    "multiplicadorAntes", Niveles.multiplicador(nivel - 1), "multiplicador", Niveles.multiplicador(nivel),
+                    "xpSiguiente", Niveles.xpParaSubir(nivel), "jefe", nivel % JEFE_CADA == 0));
         }
     }
 
@@ -182,7 +191,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     public synchronized Map<String, Object> estado() {
         Map<String, Object> d = mapa("saldo", billetera.getSaldo(), "nivel", nivel, "titulo", Niveles.titulo(nivel),
                 "xp", xp, "xpSiguiente", Niveles.xpParaSubir(nivel), "apuestaMaxima", apuestaMaxima(),
-                "racha", racha, "mejorRacha", mejorRacha, "bonoRacha", porcentajeRacha(racha),
+                "multiplicador", Niveles.multiplicador(nivel), "racha", racha, "mejorRacha", mejorRacha, "bonoRacha", porcentajeRacha(racha),
                 "cofres", cofres, "rondasCofre", rondasCofre, "rondasPorCofre", rondasPorCofre(), "bote", bote);
         d.put("limites", Niveles.limites());
         d.put("doble", dobleMonto > 0 ? mapa("monto", dobleMonto, "vueltas", dobleVueltas, "maximo", DOBLES_MAXIMOS) : null);

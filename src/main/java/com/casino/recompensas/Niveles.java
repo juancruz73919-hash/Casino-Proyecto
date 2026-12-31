@@ -10,6 +10,7 @@ public final class Niveles {
 
     public static final long XP_POR_RONDA = 20;
     public static final long XP_EXTRA_POR_GANAR = 10;
+    public static final int NIVEL_MULTIPLICADOR_MAXIMO = 10;
     public static final long PREMIO_POR_NIVEL = 250;   // al subir a nivel N se regalan N × esto
 
     /** Experiencia necesaria para pasar del nivel dado al siguiente. No depende de cuánto apuestes. */
@@ -22,6 +23,14 @@ public final class Niveles {
         if (nivel >= 4) return 5_000;
         if (nivel >= 2) return 2_000;
         return 1_000;
+    }
+
+    /**
+     * Multiplicador de lo que ganas, en centésimas: nivel 1 = ×1, nivel 2 = ×1,1... nivel 9 = ×1,8
+     * y desde el nivel 10, ×2. Se aplica a la ganancia de la ronda, no a la apuesta que recuperas.
+     */
+    public static int multiplicador(int nivel) {
+        return nivel >= NIVEL_MULTIPLICADOR_MAXIMO ? 200 : 100 + 10 * (nivel - 1);
     }
 
     /** Los niveles en los que sube la apuesta máxima, para que la página ponga los candados. */

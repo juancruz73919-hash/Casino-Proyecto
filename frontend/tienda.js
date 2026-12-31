@@ -11,6 +11,7 @@ const PINTURAS = {
   cartas_moradas: ["#9a5be0", "#3a1560", "#f7e3ab"], cartas_jade: ["#35b088", "#0c4a38", "#f3f7e0"], cartas_noche: ["#4a69c4", "#0d1536", "#e4eaff"],
   dados_dorados: ["#fbe9b4", "#b98a2c", "#3a2408"], dados_rubi: ["#ff8093", "#9c1230", "#fff3e0"],
   cohete_blanco: ["#ffffff", "#b9b0c6", "#c4203b", "#dcb55c"], cohete_rojo: ["#ff7088", "#a3202f", "#ffd98a", "#ffb52e"], cohete_dorado: ["#fff0bd", "#c08f2e", "#7b48c6", "#6fdcff"],
+  cana_lacada: ["#c4203b", "#ffd0d8"], cana_jade: ["#2fa57c", "#d6ffe9"], cana_imperial: ["#f0c455", "#fff3c9"],
   fichas_sakura: ["#c4456f", "#ffd0de"], fichas_neon: ["#27204a", "#7df0ff"],
 };
 
@@ -72,6 +73,17 @@ function iconoArticulo(id) {
         poner(s, "circle", { cx, cy, r: 2.2, fill: p[0] });
       } else poner(s, "path", { d: "M" + (cx + 2) + " " + (cy - 10) + "l-9 12h6l-2 9 9-12h-6z", fill: p[1] });
     });
+  } else if (tipo === "cana") {
+    poner(s, "path", { d: "M10 74L66 10", stroke: TINTA, "stroke-width": 9, "stroke-linecap": "round" });
+    poner(s, "path", { d: "M10 74L66 10", stroke: p[0], "stroke-width": 4.4, "stroke-linecap": "round" });
+    poner(s, "path", { d: "M9 75L24 58", stroke: TINTA, "stroke-width": 13, "stroke-linecap": "round" });
+    poner(s, "path", { d: "M9 75L24 58", stroke: "#7a4526", "stroke-width": 8, "stroke-linecap": "round" });
+    poner(s, "circle", Object.assign({ cx: 34, cy: 55, r: 8, fill: p[1] }, tinta));
+    poner(s, "circle", { cx: 34, cy: 55, r: 2.6, fill: TINTA });
+    poner(s, "path", { d: "M66 10Q74 28 62 44", fill: "none", stroke: p[1], "stroke-width": 2 });
+    poner(s, "circle", Object.assign({ cx: 62, cy: 50, r: 7, fill: "#fff" }, tinta));
+    poner(s, "path", { d: "M55 50a7 7 0 0 1 14 0z", fill: p[0], stroke: TINTA, "stroke-width": 1.6 });
+    poner(s, "path", { d: "M62 58V68a4 4 0 0 1-8 0", fill: "none", stroke: TINTA, "stroke-width": 2.6, "stroke-linecap": "round" });
   } else if (id === "amuleto_gato") {
     poner(s, "path", Object.assign({ d: "M58 38 Q70 32 67 14 Q65 6 58 9 Q52 13 57 24 L52 36 Z", fill: "#fff6e4" }, tinta));            // la pata que llama
     poner(s, "path", Object.assign({ d: "M18 74 Q12 46 28 40 H52 Q68 48 62 74 Z", fill: "#fff6e4" }, tinta));
@@ -183,7 +195,7 @@ function decir(texto, tipo) {                    // tipo: "", "ok" o "error"
 }
 
 /* ---------- estantes y mostrador ---------- */
-const ESTANTES = [["Cartas", "Dados"], ["Cohete", "Guantes"], ["Fichas", "Amuleto"]];
+const ESTANTES = [["Cartas", "Guantes"], ["Dados", "Cohete", "Fichas"], ["Caña", "Amuleto"]];
 const cifra = (n) => n.toLocaleString("es", MILES);
 
 function articuloDeEstante(a) {

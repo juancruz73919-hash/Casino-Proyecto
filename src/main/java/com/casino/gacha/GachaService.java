@@ -18,8 +18,9 @@ import java.util.function.LongConsumer;
  *
  * Reglas:
  *  - Probabilidades: las de {@link Rareza} (R 80%, SR 17%, SSR 3%).
- *  - Garantía: si llevas GARANTIA_SSR - 1 tiradas sin una SSR, la siguiente lo es seguro.
- *  - La tirada de 10 trae al menos una SR o mejor.
+ *  - Piedad: como mucho cada GARANTIA_SR cartas sale una épica (SR) o mejor, y cada GARANTIA_SSR
+ *    una especial (SSR). Los contadores se guardan y vuelven a cero al salir esa rareza, con o sin
+ *    ayuda. Por eso una tirada de 10 siempre trae al menos una SR.
  *  - Una carta repetida devuelve parte de lo pagado, según su rareza.
  *
  * El álbum se guarda en la partida (de un solo jugador).
@@ -27,7 +28,8 @@ import java.util.function.LongConsumer;
 public class GachaService implements Guardable {
     public static final long PRECIO_UNA = 300;
     public static final long PRECIO_DIEZ = 2_700;
-    public static final int GARANTIA_SSR = 50;
+    public static final int GARANTIA_SR = 10;
+    public static final int GARANTIA_SSR = 40;
 
     /** Para añadir una carta: una línea aquí y su dibujo en HANAFUDA (hanafuda.js). */
     private static final List<CartaGacha> CATALOGO = List.of(
@@ -53,14 +55,18 @@ public class GachaService implements Guardable {
             new CartaGacha("sauce", "Sauce", Rareza.R, "Noviembre"),
             new CartaGacha("paulonia", "Paulonia", Rareza.R, "Diciembre"));
 
-    /** Una carta recién salida. nueva = no la tenías; si no, devuelve = chelines recuperados. */
-    public record Salida(CartaGacha carta, boolean nueva, long devuelve) {}
+    /**
+     * Una carta recién salida. nueva = no la tenías; si no, devuelve = chelines recuperados.
+     * piedad = no salió por suerte, sino por la garantía.
+     */
+    public record Salida(CartaGacha carta, boolean nueva, long devuelve, boolean piedad) {}
 
     public record Tirada(List<Salida> cartas, long costo, long devuelto) {}
 
     private static final class Album {
         final Map<String, Integer> cantidades = new HashMap<>();
-        int sinSsr;            // tiradas seguidas sin una SSR
+        int sinSr;             // cartas seguidas sin una SR o mejor
+        int sinSsr;            // cartas seguidas sin una SSR
         String equipada = "";  // carta usada como dorso en el blackjack ("" = el normal)
     }
 
@@ -85,6 +91,7 @@ public class GachaService implements Guardable {
         Album a = album(jugadorId);
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("cantidades", new LinkedHashMap<>(a.cantidades));
+        d.put("sinSr", a.sinSr);
         d.put("sinSsr", a.sinSsr);
         d.put("equipada", a.equipada);
         return d;
@@ -98,6 +105,7 @@ public class GachaService implements Guardable {
             int n = Datos.entero(cantidades, c.id(), 0);
             if (n > 0) a.cantidades.put(c.id(), n);
         }
+        a.sinSr = Math.min(GARANTIA_SR - 1, Datos.entero(datos, "sinSr", 0));
         a.sinSsr = Math.min(GARANTIA_SSR - 1, Datos.entero(datos, "sinSsr", 0));
         String equipada = Datos.texto(datos, "equipada");
         a.equipada = a.cantidades.containsKey(equipada) ? equipada : "";
@@ -126,6 +134,11 @@ public class GachaService implements Guardable {
         return GARANTIA_SSR - album(jugadorId).sinSsr;
     }
 
+    /** Cuántas cartas faltan, como mucho, para una SR o mejor. */
+    public synchronized int faltanParaSr(String jugadorId) {
+        return GARANTIA_SR - album(jugadorId).sinSr;
+    }
+
     public synchronized Tirada tirar(String jugadorId, int veces) {
         long costo = switch (veces) {
             case 1 -> PRECIO_UNA;
@@ -141,20 +154,10 @@ public class GachaService implements Guardable {
         Album album = album(jugadorId);
         List<Salida> cartas = new ArrayList<>();
         long devuelto = 0;
-        boolean haySr = false;
         for (int i = 0; i < veces; i++) {
-            Rareza rareza = sortearRareza(album);
-            if (veces == 10 && i == 9 && !haySr && rareza == Rareza.R) {
-                rareza = Rareza.SR;
-            }
-            haySr |= rareza != Rareza.R;
-            album.sinSsr = rareza == Rareza.SSR ? 0 : album.sinSsr + 1;
-
-            CartaGacha carta = sortearCarta(rareza);
-            boolean nueva = album.cantidades.merge(carta.id(), 1, Integer::sum) == 1;
-            long devuelve = nueva ? 0 : rareza.devolucion();
-            devuelto += devuelve;
-            cartas.add(new Salida(carta, nueva, devuelve));
+            Salida s = sacarCarta(album);
+            devuelto += s.devuelve();
+            cartas.add(s);
         }
         if (devuelto > 0) {
             abonador.accept(devuelto);
@@ -162,18 +165,30 @@ public class GachaService implements Guardable {
         return new Tirada(List.copyOf(cartas), costo, devuelto);
     }
 
-    /** Una carta de regalo (la dan los cofres). Cuenta para la garantía de SSR como cualquier otra. */
+    /** Una carta de regalo (la dan los cofres). Cuenta para la piedad como cualquier otra. */
     public synchronized Salida tirarGratis(String jugadorId) {
-        Album album = album(jugadorId);
-        Rareza rareza = sortearRareza(album);
+        Salida s = sacarCarta(album(jugadorId));
+        if (s.devuelve() > 0) {
+            abonador.accept(s.devuelve());
+        }
+        return s;
+    }
+
+    /** Sortea una carta, aplica la piedad si toca y la guarda en el álbum. No mueve dinero. */
+    private Salida sacarCarta(Album album) {
+        Rareza suerte = sortearRareza();
+        Rareza rareza = suerte;
+        if (album.sinSsr >= GARANTIA_SSR - 1) {
+            rareza = Rareza.SSR;
+        } else if (album.sinSr >= GARANTIA_SR - 1 && suerte == Rareza.R) {
+            rareza = Rareza.SR;
+        }
+        album.sinSr = rareza == Rareza.R ? album.sinSr + 1 : 0;
         album.sinSsr = rareza == Rareza.SSR ? 0 : album.sinSsr + 1;
+
         CartaGacha carta = sortearCarta(rareza);
         boolean nueva = album.cantidades.merge(carta.id(), 1, Integer::sum) == 1;
-        long devuelve = nueva ? 0 : rareza.devolucion();
-        if (devuelve > 0) {
-            abonador.accept(devuelve);
-        }
-        return new Salida(carta, nueva, devuelve);
+        return new Salida(carta, nueva, nueva ? 0 : rareza.devolucion(), rareza != suerte);
     }
 
     /** Usa una carta del álbum como dorso de la baraja. Con "" se vuelve al dorso normal. */
@@ -184,10 +199,7 @@ public class GachaService implements Guardable {
         album(jugadorId).equipada = cartaId;
     }
 
-    private Rareza sortearRareza(Album album) {
-        if (album.sinSsr >= GARANTIA_SSR - 1) {
-            return Rareza.SSR;
-        }
+    private Rareza sortearRareza() {
         int tirada = generador.siguienteEntero(100);
         if (tirada < Rareza.SSR.peso()) return Rareza.SSR;
         if (tirada < Rareza.SSR.peso() + Rareza.SR.peso()) return Rareza.SR;

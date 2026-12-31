@@ -32,7 +32,19 @@
 .gacha-tirar.diez { color: #fff6df; background: linear-gradient(#d83350, #a5162f); box-shadow: 0 2px 0 #5f0c1c, 0 0 0 1px var(--oro); }
 .gacha-mensaje { min-height: 1.5em; margin: 12px 0 0; color: var(--oro-claro); }
 .gacha-mensaje.error-texto { color: #ffb3c0; font-weight: 700; }
-.gacha-garantia { margin: 2px 0 0; }
+.gacha-piedad { display: grid; gap: 10px; max-width: 420px; margin: 14px 0 0; }
+.piedad-texto { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-size: .95rem; }
+.piedad-barra { position: relative; height: 13px; overflow: hidden; border: 1px solid var(--oro-oscuro); border-radius: 4px; background: rgba(0, 0, 0, .5); }
+.piedad-barra i { display: block; height: 100%; background: linear-gradient(90deg, #7b48c6, #d9a3ff); transition: width .7s ease-out; }
+.piedad.ssr .piedad-barra i { background: var(--lamina); }
+.piedad-barra::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--partes) - 1.5px), rgba(20, 9, 28, .75) calc(100% / var(--partes) - 1.5px) calc(100% / var(--partes))); }
+.piedad.lista .piedad-texto span { font-weight: 700; color: var(--oro-claro); }
+.piedad.lista .piedad-barra { animation: piedad-lista .8s ease-in-out infinite alternate; }
+@keyframes piedad-lista { to { box-shadow: 0 0 16px 3px rgba(255, 220, 140, .85); } }
+.sin-movimiento .piedad.lista .piedad-barra { animation: none; box-shadow: 0 0 14px 2px rgba(255, 220, 140, .8); }
+.tirada-pie .gacha-piedad { flex: 0 0 min(720px, 100%); grid-template-columns: 1fr 1fr; gap: 8px 26px; max-width: none; margin: 0; text-align: left; }
+@media (max-width: 640px) { .tirada-pie .gacha-piedad { grid-template-columns: 1fr; } .piedad-texto { font-size: .86rem; } }
+.volteo-datos .por-piedad { color: var(--sakura); font-weight: 700; }
 .gacha-abanico { position: relative; align-self: stretch; }
 .gacha-abanico::before { content: ""; position: absolute; left: 50%; top: 50%; width: 390px; height: 390px; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 42% 38%, #fff6df, #f3d9a0 72%, #e9bf72); }
 .gacha-abanico .hf { position: absolute; left: 50%; bottom: 20%; width: 158px; transform-origin: 50% 125%; transform: translateX(-50%) rotate(calc(var(--i) * 18deg)); }

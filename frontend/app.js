@@ -1417,7 +1417,7 @@ function renderRaspa(e, cont) {
 function renderGenerico(e, cont) { cont.appendChild(el("pre", "texto-estado", e.texto)); }
 
 const RENDERIZADORES = { blackjack: renderBlackjack, dados: renderDados, tragamonedas: renderTragamonedas, ruleta: renderRuleta, carreras: renderCarreras,
-  ruleta_europea: renderRuletaEuropea, crash: renderCrash, raspa: renderRaspa };
+  ruleta_europea: renderRuletaEuropea, crash: renderCrash, raspa: renderRaspa, torre: renderTorre, pesca: renderPesca };
 const DESCRIPCIONES = {
   blackjack: "Acércate a 21 sin pasarte y supera al crupier.",
   dados: "Dos dados contra la casa: gana el total más alto.",
@@ -1427,6 +1427,8 @@ const DESCRIPCIONES = {
   ruleta_europea: "La clásica de 37 casillas: números, colores, docenas y más.",
   crash: "El multiplicador sube… retira antes de que el cohete explote.",
   raspa: "Raspa tú mismo y junta tres figuras iguales.",
+  torre: "Elige puertas, sube pisos y cobra antes de despertar al dragón.",
+  pesca: "Lanza el anzuelo y colecciona los peces del estanque.",
 };
 
 // La ilustración de cada juego, hecha con sus propias piezas. Se usa en el lobby y en la mesa antes de apostar.
@@ -1440,6 +1442,8 @@ const ARTE = {
   ruleta_europea: () => [crearRueda(ORDEN_EUROPEA.map((n, i) => ({ etiqueta: String(n), clase: n === 0 ? "verde" : i % 2 ? "rojo" : "negro" })), true)],
   carreras: () => ["morado", "verde", "azul", "rojo"].map((c) => el("span", "caballo " + c, "♞\uFE0E")),
   crash: () => [iconoArticulo(coheteActual)],
+  torre: () => [arteTorre()],
+  pesca: () => ["koi_kohaku", "koi_naranja", "koi_dorado"].map((id) => retratoPez(id, 150, 62)),
   raspa: () => ["papel", "plata", "oro"].map((n) => { const b = el("div", "mini-carton " + n); b.appendChild(crearFigura({ papel: "TREBOL", plata: "ESTRELLA", oro: "CORONA" }[n])); return b; }),
 };
 function arteJuego(id) {
@@ -1458,9 +1462,9 @@ function mesaEnEspera(juego) {                  // lo que se ve al abrir una mes
 }
 
 // Juegos con interfaz propia (el resto usa los botones y el formulario de apuesta genéricos)
-const INICIOS_MESA = { blackjack: renderBlackjack, dados: renderDados,
+const INICIOS_MESA = { blackjack: renderBlackjack, dados: renderDados, torre: renderTorre, pesca: renderPesca,
                        tragamonedas: (e, cont) => renderTragamonedas({ datos: {} }, cont) };   // mesa vacía antes de apostar
-const SIN_BOTONES = new Set(["ruleta_europea", "crash"]);   // dibujan ellos mismos sus acciones
+const SIN_BOTONES = new Set(["ruleta_europea", "crash", "torre"]);   // dibujan ellos mismos sus acciones
 const FORMULARIO_PROPIO = new Set(["raspa"]);               // eligen el precio con su propio mostrador
 const PIE = {                                                // contenido extra debajo del resultado
   raspa: (e, cont) => { if (e.terminada) cont.appendChild(mostradorRaspa()); },
@@ -1597,6 +1601,9 @@ const EMBLEMAS = {
   racha_5: { d: "M41 14c4 12 17 18 17 32a18 17 0 0 1-36 0c0-9 6-13 10-20 1 7 4 9 6 11-2-9-1-16 3-23z" },
   nivel_10: { texto: "10", tam: 28, linea: "M26 60L40 54L54 60" },
   zorro_1: { d: "M20 17L33 27Q40 24 47 27L60 17L59 40Q58 48 48 54Q44 62 40 63Q36 62 32 54Q22 48 21 40ZM29 38Q34 44 37 42Q34 36 29 38ZM51 38Q46 44 43 42Q46 36 51 38Z", hueco: true },
+  torre_x24: { d: "M22 62V50H26L30 38H27Q34 36 35 29H33Q39 26 40 16Q41 26 47 29H45Q46 36 53 38H50L54 50H58V62H45V54A5 5 0 0 0 35 54V62Z" },
+  dragon_koi: { dragon: true },
+  acuario_9: { d: "M16 41Q30 22 50 34L62 24Q59 41 63 57L50 47Q30 59 16 41ZM27 37A2.6 2.6 0 1 0 27.010 37Z", hueco: true },
   almacen_5: { d: "M22 32H58L61 62H19Z", linea: "M31 36V27Q31 18 40 18Q49 18 49 27V36" },
   album_18: { cartas: true },
 };
@@ -1614,6 +1621,11 @@ function dibujarEmblema(s, add, oro, e) {
     const i = iconoArticulo(e.icono);
     Object.entries({ x: 14, y: 13, width: 52, height: 52 }).forEach(([k, v]) => i.setAttribute(k, v));
     i.setAttribute("class", "");
+    s.appendChild(i);
+  }
+  if (e.dragon) {
+    const i = dibujarDragon(true);
+    Object.entries({ x: 14, y: 15, width: 52, height: 49 }).forEach(([k, v]) => i.setAttribute(k, v));
     s.appendChild(i);
   }
   if (e.cartas) {
@@ -1968,7 +1980,7 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v15 · almacén y más logros";
+const VERSION_FRONTEND = "v17 · piedad y multiplicador";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();

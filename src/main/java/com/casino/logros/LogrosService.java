@@ -35,7 +35,7 @@ public class LogrosService implements ObservadorRondas, Guardable {
             new Logro("primera", "Primera victoria", "Gana una partida en cualquier mesa.", "victorias", 1, "victorias"),
             new Logro("dados_3", "Gana 3 veces en los dados",
                     "Vence a la casa en tres partidas de dados.", PREFIJO_VICTORIAS + "dados", 3, "victorias"),
-            new Logro("mesas_8", "Vuelta al casino", "Juega al menos una vez en las ocho mesas.", "mesas", 8, "mesas"),
+            new Logro("mesas_8", "Vuelta al casino", "Juega en ocho mesas distintas.", "mesas", 8, "mesas"),
             new Logro("partidas_100", "Cliente de la casa", "Juega 100 partidas.", "partidas", 100, "partidas"),
             // dinero
             new Logro("ganar_30k", "Gana 30.000 chelines",
@@ -50,6 +50,9 @@ public class LogrosService implements ObservadorRondas, Guardable {
             new Logro("carreras_5", "Ojo de jinete", "Acierta el caballo ganador 5 veces.", PREFIJO_VICTORIAS + "carreras", 5, "victorias"),
             new Logro("cohete_x10", "Hasta la luna", "Cobra el cohete en ×10 o más.", PREFIJO_MULTIPLO + "crash", 10, "veces tu apuesta"),
             new Logro("slots_x15", "Repique de campanas", "Saca un premio de ×15 o más en la tragamonedas.", PREFIJO_MULTIPLO + "tragamonedas", 15, "veces tu apuesta"),
+            new Logro("torre_x24", "Dueño de la torre", "Cobra ×24 o más en la Torre del dragón.", PREFIJO_MULTIPLO + "torre", 24, "veces tu apuesta"),
+            new Logro("dragon_koi", "La leyenda era cierta", "Pesca al dragón del estanque.", PREFIJO_MULTIPLO + "pesca", 100, "veces tu apuesta"),
+            new Logro("acuario_9", "Estanque completo", "Pesca las nueve especies del estanque.", "peces", 9, "especies"),
             new Logro("racha_5", "En llamas", "Gana 5 partidas seguidas.", "racha", 5, "seguidas"),
             // la casa
             new Logro("nivel_10", "Alto rango", "Llega al nivel 10.", "nivel", 10, "niveles"),

@@ -201,3 +201,51 @@ body.rc-en-fiebre .fieltro { box-shadow: 0 0 0 3px #ffd36b, 0 0 46px 6px rgba(25
 @media (max-width: 1000px) { .hud { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .hud { grid-template-columns: 1fr; } }
 .hud:has(~ #mesa:not([hidden])) .rc-bote small:first-child { display: block; }
+
+/* ---------- EXP, multiplicador y subida de nivel ---------- */
+.rc-multi { margin-left: 8px; padding: 0 7px 1px; border-radius: 4px; background: var(--lamina); color: var(--tinta); font-size: .85em; white-space: nowrap; }
+.hud:has(~ #mesa:not([hidden])) .rc-nivel small { display: block; }
+.rc-nivel.creciendo .rc-barra { animation: xp-brilla .9s ease-out; }
+@keyframes xp-brilla { 30% { box-shadow: 0 0 14px 3px rgba(255, 220, 140, .95); } }
+.rc-nivel.subio { animation: xp-caja 1.2s ease-out; }
+@keyframes xp-caja { 25% { box-shadow: 0 0 34px 8px rgba(255, 220, 140, .9); border-color: #fff3c9; } }
+.rc-nivel.subio .rc-medalla { animation: xp-medalla .9s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes xp-medalla { 35% { transform: scale(1.5) rotate(-14deg); } }
+.rc-flota { position: fixed; z-index: 44; pointer-events: none; transform: translateX(-50%); font: 800 1.25rem var(--serif); color: #fff3c9; text-shadow: 0 2px 5px #000, 0 0 12px rgba(0, 0, 0, .8); animation: flota 1.7s ease-out forwards; }
+.rc-flota.chelines { color: #9ff0b8; }
+@keyframes flota { 0% { opacity: 0; transform: translate(-50%, 14px) scale(.7); } 18% { opacity: 1; transform: translate(-50%, -4px) scale(1.12); } 65% { opacity: 1; transform: translate(-50%, -20px); } 100% { opacity: 0; transform: translate(-50%, -38px); } }
+.rc-extra-nivel { font-weight: 800; }
+
+.rc-fanfarria.rc-subida { top: 50%; transform: translate(-50%, -50%); width: min(92vw, 430px); padding: 24px 30px 20px; overflow: hidden; }
+.rc-s-medalla { position: relative; width: 104px; height: 104px; margin-bottom: 8px; }
+.rc-s-medalla span { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: var(--lamina); color: var(--tinta); font: 800 3rem var(--serif); box-shadow: 0 0 0 5px var(--vino), 0 0 0 8px var(--oro); backface-visibility: hidden; }
+.rc-s-medalla .vieja { animation: medalla-sale .45s .45s ease-in both; }
+.rc-s-medalla .nueva { animation: medalla-entra .6s .88s cubic-bezier(.2, 1.7, .4, 1) both; }
+@keyframes medalla-sale { to { transform: rotateY(90deg); } }
+@keyframes medalla-entra { from { transform: rotateY(-90deg) scale(1.5); } }
+.rc-s-rayos { position: absolute; inset: -210px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 224, 150, .2) 0 9deg, transparent 9deg 22.5deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 68%); mask: radial-gradient(circle, #000 20%, transparent 68%); animation: rayos 14s linear infinite; }
+@keyframes rayos { to { transform: rotate(360deg); } }
+.rc-subida > :not(.koban) { position: relative; }
+.rc-s-rango { font-size: 1.1rem; }
+.rc-s-mejoras { width: 100%; margin: 12px 0 8px; padding: 0; list-style: none; }
+.rc-s-mejoras li { display: flex; justify-content: space-between; gap: 14px; padding: 6px 4px; border-top: 1px solid rgba(220, 181, 92, .3); animation: mejora .4s calc(1.15s + var(--i) * .2s) ease-out both; }
+.rc-s-mejoras strong { font-family: var(--serif); color: var(--oro); }
+@keyframes mejora { from { opacity: 0; transform: translateX(-26px); } }
+.rc-s-proximo { font-size: .92rem; opacity: .85; }
+.rc-meta { display: grid; gap: 7px; margin-bottom: 12px; text-align: center; }
+.rc-meta strong { font: 800 1.25rem var(--serif); color: var(--oro-claro); }
+.rc-meta .rc-barra { height: 13px; border-radius: 7px; }
+.rc-lista li b { min-width: 42px; color: var(--oro); }
+.rc-lista li.actual { background: rgba(220, 181, 92, .16); box-shadow: 0 0 0 1px var(--oro-oscuro); border-radius: 4px; padding-left: 8px; padding-right: 8px; }
+.sin-movimiento :is(.rc-nivel, .rc-nivel .rc-barra, .rc-medalla, .rc-s-medalla span, .rc-s-rayos, .rc-s-mejoras li) { animation: none !important; }
+.sin-movimiento .rc-s-medalla .vieja { display: none; }
+.sin-movimiento .rc-flota { animation: none; }
+
+.rc-franja { position: fixed; z-index: 43; left: 50%; top: 10px; transform: translateX(-50%); pointer-events: none; display: flex; align-items: center; gap: 12px; width: min(94vw, 480px); padding: 8px 16px; border: 1px solid var(--oro); border-radius: 8px; background: var(--laca); box-shadow: 0 8px 22px rgba(0, 0, 0, .55); font-size: .9rem; white-space: nowrap; transition: opacity .35s, transform .35s; animation: franja .35s ease-out; }
+.rc-franja strong { font-family: var(--serif); font-size: 1.1rem; color: var(--oro-claro); }
+.rc-franja .rc-barra { flex: 1; min-width: 40px; height: 9px; }
+.rc-franja.fuera { opacity: 0; transform: translate(-50%, -16px); }
+@keyframes franja { from { opacity: 0; transform: translate(-50%, -20px); } }
+.sin-movimiento .rc-franja { animation: none; transition: none; }
+.premio-nivel { margin-top: 6px; padding: 3px 14px; border-radius: 5px; background: var(--lamina); color: var(--tinta); font-weight: 800; animation: rc-surgir .4s cubic-bezier(.2, 1.6, .4, 1); }
+.sin-movimiento .premio-nivel { animation: none; }

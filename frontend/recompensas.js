@@ -11,7 +11,7 @@ const Recompensas = (() => {
     { id: "tema-medianoche", nombre: "Medianoche", nivel: 5 },
     { id: "tema-oro", nombre: "Oro", nivel: 8 },
   ];
-  let datos = null, limiteCasino = Infinity, recibido = 0, cola = [], mostrando = false, turnoDoble = 0, finFiebre = 0, relojFiebre = null;
+  let datos = null, limiteCasino = Infinity, recibido = 0, cola = [], mostrando = false, turnoDoble = 0, finFiebre = 0, relojFiebre = null, xpVisto = null;
 
   const num = (n) => n.toLocaleString("es", MILES);
   const chel = (n) => num(n) + " " + unidad(n);
@@ -58,11 +58,15 @@ const Recompensas = (() => {
     const nivel = boton("rc-caja rc-nivel", "", abrirNiveles);
     nivel.appendChild(el("span", "rc-medalla", String(datos.nivel)));
     const info = el("span", "rc-info");
-    info.appendChild(el("strong", null, "Nivel " + datos.nivel + ", " + datos.titulo));
-    info.appendChild(barra(datos.xp, datos.xpSiguiente));
-    info.appendChild(el("small", null, datos.xp + " / " + datos.xpSiguiente + " XP. Apuestas hasta " + num(Math.min(datos.apuestaMaxima, limiteCasino))));
+    const nombre = el("strong", null, "Nivel " + datos.nivel + ", " + datos.titulo);
+    if (datos.multiplicador > 100) nombre.appendChild(el("span", "rc-multi", veces(datos.multiplicador)));
+    info.appendChild(nombre);
+    const barraXp = barra(datos.xp, datos.xpSiguiente);
+    info.appendChild(barraXp);
+    info.appendChild(el("small", null, "Faltan " + num(datos.xpSiguiente - datos.xp) + " EXP para el nivel " + (datos.nivel + 1)));
     nivel.appendChild(info);
     hud.appendChild(nivel);
+    animarXp(barraXp.firstChild, nivel);
 
     const racha = el("div", "rc-caja rc-racha" + (datos.racha >= 3 ? " ardiendo" : datos.racha >= 2 ? " tibia" : ""));
     racha.appendChild(el("span", "rc-llama"));
@@ -113,6 +117,96 @@ const Recompensas = (() => {
     hud.appendChild(extras);
     document.body.classList.toggle("rc-ardiendo", datos.racha >= 3);
     try { Sonido.intensidad(enFiebre() ? 3 : datos.racha >= 5 ? 2 : datos.racha >= 3 ? 1 : 0); } catch (e) { /* sin audio */ }
+  }
+
+  /* ---------- experiencia y multiplicador ---------- */
+  const veces = (c) => "×" + (c / 100).toLocaleString("es", { maximumFractionDigits: 2 });
+
+  // La barra crece desde donde estaba la última vez; si subiste de nivel, empieza de cero y la medalla salta
+  function animarXp(relleno, caja) {
+    const antes = xpVisto, llegada = relleno.style.width;
+    xpVisto = { nivel: datos.nivel, xp: datos.xp, ancho: llegada };
+    if (!antes || reducir || (antes.nivel === datos.nivel && antes.xp === datos.xp)) return;
+    if (antes.nivel !== datos.nivel) caja.classList.add("subio");
+    relleno.style.transition = "none";
+    relleno.style.width = antes.nivel === datos.nivel ? antes.ancho : "0%";
+    void relleno.offsetWidth;
+    relleno.style.transition = "";
+    relleno.style.width = llegada;
+    caja.classList.add("creciendo");
+  }
+
+  function aLaVista(nodo) {
+    if (!nodo || !nodo.offsetParent) return false;
+    const r = nodo.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight;
+  }
+
+  // Si el panel quedó fuera de la pantalla, la EXP se ve en una franja arriba durante un momento
+  function franjaXp(puntos, antes) {
+    const vieja = document.querySelector(".rc-franja");
+    if (vieja) vieja.remove();
+    const f = el("div", "rc-franja"), b = barra(datos.xp, datos.xpSiguiente), llegada = b.firstChild.style.width;
+    f.setAttribute("aria-hidden", "true");
+    f.append(el("strong", null, "+" + puntos + " EXP"), b, el("span", null, "Faltan " + num(datos.xpSiguiente - datos.xp) + " para el nivel " + (datos.nivel + 1)));
+    b.firstChild.style.width = antes && antes.nivel === datos.nivel ? antes.ancho : "0%";
+    document.body.appendChild(f);
+    void f.offsetWidth;
+    b.firstChild.style.width = llegada;
+    setTimeout(() => f.classList.add("fuera"), 2300);
+    setTimeout(() => f.remove(), 2700);
+  }
+
+  // Un texto que sube y se desvanece junto a una parte de la pantalla
+  function flotar(texto, clase, nodo) {
+    if (!aLaVista(nodo)) return;
+    const r = nodo.getBoundingClientRect();
+    const f = el("span", "rc-flota " + clase, texto);
+    f.setAttribute("aria-hidden", "true");
+    f.style.left = Math.min(innerWidth - 90, Math.max(50, r.left + r.width / 2)) + "px";
+    f.style.top = Math.max(40, r.top + 12) + "px";
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), reducir ? 1500 : 1700);
+  }
+
+  // Lo que cuenta sin interrumpir: EXP ganada y chelines extra por tu nivel
+  function anotar(lista, ronda, antes) {
+    const xp = lista.find((n) => n.tipo === "xp"), multi = lista.find((n) => n.tipo === "multiplicador");
+    const caja = document.querySelector(".rc-nivel");
+    if (xp && aLaVista(caja)) flotar("+" + xp.puntos + " EXP", "xp", caja);
+    else if (xp && !$("mesa").hidden) franjaXp(xp.puntos, antes);
+    if (!multi) return;
+    flotar("+" + num(multi.monto), "chelines", $("saldo"));
+    const placa = document.querySelector(".recompensa:not(.fuera) .premio-placa");
+    if (placa) placa.appendChild(el("span", "premio-nivel", "+" + num(multi.monto) + " más por tu nivel (" + veces(multi.centesimas) + ")"));
+    const res = $("resultado");
+    if (sesion.rondaId === ronda && !res.hidden) res.appendChild(el("span", "rc-extra-nivel", " · Tu nivel te da +" + num(multi.monto) + " (" + veces(multi.centesimas) + ")"));
+  }
+
+  // Subida de nivel: la medalla pasa del número viejo al nuevo y se van sumando las mejoras
+  function celebrarNivel(n) {
+    const caja = el("div", "rc-fanfarria nivel grande rc-subida");
+    caja.setAttribute("role", "status");
+    const medalla = el("div", "rc-s-medalla");
+    medalla.append(el("i", "rc-s-rayos"), el("span", "vieja", String(n.nivel - 1)), el("span", "nueva", String(n.nivel)));
+    const tema = TEMAS.find((t) => t.nivel === n.nivel);
+    const mejoras = el("ul", "rc-s-mejoras");
+    [["Premio", "+" + chel(n.monto)],
+     n.multiplicador !== n.multiplicadorAntes && ["Tus ganancias", veces(n.multiplicadorAntes) + " → " + veces(n.multiplicador)],
+     n.nuevoLimite && ["Apuesta máxima", num(Math.min(n.nuevoLimite, limiteCasino))],
+     tema && ["Mesa nueva", tema.nombre],
+     n.jefe && ["Reto", "El zorro te espera"]].filter(Boolean).forEach(([que, cuanto], i) => {
+      const li = el("li");
+      li.style.setProperty("--i", String(i));
+      li.append(el("span", null, que), el("strong", null, cuanto));
+      mejoras.appendChild(li);
+    });
+    caja.append(medalla, el("strong", "rc-f-titulo", "¡Subiste a nivel " + n.nivel + "!"), el("span", "rc-s-rango", n.titulo), mejoras,
+      el("span", "rc-s-proximo", "Siguiente nivel: " + num(n.xpSiguiente) + " EXP"));
+    document.body.appendChild(caja);
+    sonar("nivel");
+    if (!reducir) lloverMonedas(caja, 40, 3400);
+    return caja;
   }
 
   /* ---------- modo fiebre ---------- */
@@ -217,16 +311,20 @@ const Recompensas = (() => {
 
   function abrirNiveles() {
     const c = ventana("Tu nivel");
-    c.appendChild(el("p", null, "Cada partida da 20 XP, y 10 más si ganas. No importa cuánto apuestes. Al subir recibes chelines."));
+    const falta = datos.xpSiguiente - datos.xp, partidas = Math.ceil(falta / 25);
+    const meta = el("div", "rc-meta");
+    meta.append(el("strong", null, "Nivel " + datos.nivel + ", " + datos.titulo), barra(datos.xp, datos.xpSiguiente),
+      el("span", null, num(datos.xp) + " de " + num(datos.xpSiguiente) + " EXP. Te faltan " + num(falta) + ", unas " + partidas + (partidas === 1 ? " partida." : " partidas.")));
+    c.appendChild(meta);
+    c.appendChild(el("p", null, "Cada partida da 20 EXP, y 10 más si ganas. No importa cuánto apuestes. Cada nivel sube el multiplicador de lo que ganas."));
     const lista = el("ul", "rc-lista");
-    [["Nivel 1", "Apuestas hasta 1.000"], ["Nivel 2", "Apuestas hasta 2.000 y cartón Oro"], ["Nivel 3", "Mesa Jade"],
-     ["Nivel 4", "Apuestas hasta 5.000"], ["Nivel 5", "Mesa Medianoche y primer reto del zorro"], ["Nivel 7", "Apuestas hasta 10.000"], ["Nivel 8", "Mesa Oro"]]
-      .forEach(([n, premio]) => {
-        const li = el("li", datos.nivel >= Number(n.split(" ")[1]) ? "hecho" : "");
-        li.appendChild(el("strong", null, n));
-        li.appendChild(el("span", null, premio));
-        lista.appendChild(li);
-      });
+    const premios = { 1: "Apuestas hasta 1.000", 2: "Apuestas hasta 2.000 y cartón Oro", 3: "Mesa Jade", 4: "Apuestas hasta 5.000", 5: "Mesa Medianoche y primer reto del zorro",
+      7: "Apuestas hasta 10.000", 8: "Mesa Oro", 10: "Multiplicador máximo y otro reto del zorro" };
+    for (let n = 1; n <= 10; n++) {
+      const li = el("li", (datos.nivel >= n ? "hecho" : "") + (datos.nivel === n || (n === 10 && datos.nivel > 10) ? " actual" : ""));
+      li.append(el("strong", null, "Nivel " + n), el("b", null, veces(n === 10 ? 200 : 90 + n * 10)), el("span", null, premios[n] || ""));   // igual que Niveles.java
+      lista.appendChild(li);
+    }
     c.appendChild(lista);
     c.appendChild(el("h3", null, "Color de la mesa"));
     const temas = el("div", "rc-temas");
@@ -449,12 +547,8 @@ const Recompensas = (() => {
     const n = cola.shift();
     let titulo, cifra, detalle, clase = "rc-fanfarria " + n.tipo;
     if (n.tipo === "nivel") {
-      titulo = "¡Subiste a nivel " + n.nivel + "!";
-      cifra = "+" + num(n.monto);
-      const tema = TEMAS.find((t) => t.nivel === n.nivel);
-      detalle = [n.titulo, n.nuevoLimite ? "apuestas hasta " + num(Math.min(n.nuevoLimite, limiteCasino)) : "", tema ? "mesa " + tema.nombre + " desbloqueada" : "", n.jefe ? "el zorro acepta tu reto" : ""]
-        .filter(Boolean).join(". ");
-      sonar("nivel");
+      quitarTras(celebrarNivel(n), 4200);
+      return;
     } else if (n.tipo === "bote") {
       titulo = "¡Te llevaste el bote!";
       cifra = "+" + num(n.monto);
@@ -487,7 +581,7 @@ const Recompensas = (() => {
       detalle = "Ábrelo en el panel de arriba";
       sonar("cofre");
     }
-    const grande = n.tipo === "nivel" || n.tipo === "bote";
+    const grande = n.tipo === "bote";
     const caja = el("div", clase + (grande ? " grande" : ""));
     caja.setAttribute("role", "status");
     caja.appendChild(el("strong", "rc-f-titulo", titulo));
@@ -495,20 +589,26 @@ const Recompensas = (() => {
     caja.appendChild(el("span", null, detalle));
     document.body.appendChild(caja);
     if (grande && !reducir) lloverMonedas(caja, 40, 3000);
+    quitarTras(caja, grande ? 2800 : enFiebre() ? 900 : 1600);
+  }
+
+  function quitarTras(caja, ms) {
     setTimeout(() => {
       caja.classList.add("fuera");
       setTimeout(() => { caja.remove(); mostrando = false; siguiente(); }, 300);
-    }, grande ? 2800 : enFiebre() ? 900 : 1600);
+    }, ms);
   }
 
   async function trasRonda(res, apostado) {
-    const turno = sesion.turno;
+    const turno = sesion.turno, ronda = sesion.rondaId;
     await pausa(!reducir && res.montoPago > apostado ? 1400 : 300);
+    const antes = xpVisto;
     await refrescar();
     if (res.montoPago > apostado && turno === sesion.turno) mostrarDoble();
     try {
       const r = await enviar("novedades");
-      cola.push(...r.novedades);
+      anotar(r.novedades, ronda, antes);
+      cola.push(...r.novedades.filter((n) => n.tipo !== "xp" && n.tipo !== "multiplicador"));
       const espera = !reducir && res.montoPago > apostado ? 1800 : 0;   // que primero se vea el premio
       setTimeout(siguiente, espera);
     } catch (e) { /* sin novedades */ }

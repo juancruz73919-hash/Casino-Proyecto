@@ -13,6 +13,8 @@ const JUGADAS = {
   carreras: { verbo: "A correr" },
   ruleta_europea: { verbo: "Al tapete" },
   crash: { verbo: "Despegar" },
+  torre: { verbo: "Subir" },
+  pesca: { verbo: "Pescar", auto: true },
 };
 const jugadaDe = (juego) => (juego && JUGADAS[juego.id]) || { verbo: "Apostar" };
 
@@ -234,6 +236,12 @@ function iconoJugada(id) {
     const g = svg("g", { transform: "rotate(35 24 24)" });
     g.append(svg("path", { d: "M24 4c7 7 8 17 5 26H19C16 21 17 11 24 4z" }), svg("path", { d: "M17 23l-7 11 8-3zM31 23l7 11-8-3zM20 33h8l-4 10z" }), svg("circle", { cx: 24, cy: 17, r: 3, class: "tinta" }));
     s.appendChild(g);
+  } else if (id === "torre") {
+    add("path", { d: "M4 19Q10 17 13 10H35Q38 17 44 19V22H4zM4 34Q10 32 13 25H35Q38 32 44 34V37H4zM11 37H37V44H11zM22 2h4v8h-4z" });
+    add("path", { d: "M20 44v-3a4 4 0 0 1 8 0v3z", class: "tinta" });
+  } else if (id === "pesca") {
+    add("path", { d: "M3 25Q17 8 33 19L45 10Q41 25 45 40L33 31Q17 42 3 25z" });
+    add("circle", { cx: 13, cy: 22, r: 2.3, class: "tinta" });
   } else {                                        // carreras y cualquier juego nuevo: una herradura
     add("path", { d: "M13 40C4 20 12 7 24 7s20 13 11 33", class: "linea" });
   }

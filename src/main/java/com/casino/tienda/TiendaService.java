@@ -32,19 +32,23 @@ public class TiendaService implements Guardable {
      * De cada categoría se lleva puesto uno a la vez.
      */
     private static final List<Articulo> CATALOGO = List.of(
-            // estante de arriba: cartas y dados
+            // cartas y dados
             new Articulo("cartas_moradas", "Cartas moradas", "Cartas", "Un mazo morado con letras doradas para el blackjack.", 2_500),
             new Articulo("cartas_jade", "Cartas de jade", "Cartas", "Verdes, frías y pulidas a mano. Dicen que calman los nervios.", 3_500),
             new Articulo("cartas_noche", "Cartas de medianoche", "Cartas", "Azul noche con letras de plata. Solo se barajan a oscuras.", 4_500),
             new Articulo("dados_dorados", "Dados dorados", "Dados", "Dados bañados en oro para tus tiradas.", 5_000),
             new Articulo("dados_rubi", "Dados de rubí", "Dados", "Tallados de una sola pieza. Pesan más que tu conciencia.", 4_000),
-            // estante del medio: cohetes y guantes
+            // cohetes y guantes
             new Articulo("cohete_rojo", "Cohete rojo", "Cohete", "Pinta tu cohete de rojo y despega con estilo.", 3_000),
             new Articulo("cohete_dorado", "Cohete imperial", "Cohete", "Casco de oro y una llama azul que se ve desde la luna.", 8_000),
             new Articulo("guantes_rojos", "Guantes rojos", "Guantes", "Para que se te vea venir desde la otra punta de la mesa.", 1_500),
             new Articulo("guantes_negros", "Guantes negros", "Guantes", "Seda negra con costuras de oro. Muy de película.", 2_500),
             new Articulo("guantes_dorados", "Guantes de oro", "Guantes", "No abrigan nada, pero ¿quién mira eso?", 10_000),
-            // estante de abajo: fichas y amuletos
+            // cañas para la pesca de koi
+            new Articulo("cana_lacada", "Caña lacada", "Caña", "Roja y brillante. Los peces no la distinguen, pero tú sí.", 2_000),
+            new Articulo("cana_jade", "Caña de jade", "Caña", "Verde hasta el anzuelo. Pesa lo suyo.", 4_500),
+            new Articulo("cana_imperial", "Caña imperial", "Caña", "Hilo de oro y flotador de porcelana. Un poco exagerado.", 9_000),
+            // fichas y amuletos
             new Articulo("fichas_sakura", "Fichas de sakura", "Fichas", "Un canto rosa de flor de cerezo para todas tus fichas.", 4_000),
             new Articulo("fichas_neon", "Fichas de neón", "Fichas", "Brillan solas. No preguntes con qué están hechas.", 6_000),
             new Articulo(AMULETO_GATO, "Gato de la fortuna", "Amuleto", "Llévalo puesto y cada partida te da un 25 % más de experiencia.", 6_000),

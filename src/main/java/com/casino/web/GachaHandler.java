@@ -17,7 +17,7 @@ import java.util.function.LongSupplier;
 
 /**
  * Rutas del gacha (se registran en Servidor.java, aparte de ApiHandler):
- *   GET  /api/gacha           precios, probabilidades, garantía y álbum
+ *   GET  /api/gacha           precios, probabilidades, piedad y álbum
  *   POST /api/gacha/tirar     {"veces":1} o {"veces":10}
  *   POST /api/gacha/equipar   {"carta":"luna"} (o "" para volver al dorso normal)
  */
@@ -88,10 +88,17 @@ class GachaHandler implements HttpHandler {
         d.put("precioUna", GachaService.PRECIO_UNA);
         d.put("precioDiez", GachaService.PRECIO_DIEZ);
         d.put("probabilidades", probabilidades);
-        d.put("garantia", GachaService.GARANTIA_SSR);
-        d.put("faltan", gacha.faltanParaSsr(jugadorId));
+        d.put("piedad", piedad());
         d.put("equipada", gacha.equipada(jugadorId));
         d.put("cartas", cartas);
+        return d;
+    }
+
+    /** Por rareza: cada cuántas cartas está garantizada y cuántas faltan como mucho. */
+    private Map<String, Object> piedad() {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("SR", Map.of("cada", GachaService.GARANTIA_SR, "faltan", gacha.faltanParaSr(jugadorId)));
+        d.put("SSR", Map.of("cada", GachaService.GARANTIA_SSR, "faltan", gacha.faltanParaSsr(jugadorId)));
         return d;
     }
 
@@ -101,13 +108,14 @@ class GachaHandler implements HttpHandler {
             Map<String, Object> m = carta(s.carta());
             m.put("nueva", s.nueva());
             m.put("devuelve", s.devuelve());
+            m.put("piedad", s.piedad());
             cartas.add(m);
         }
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("saldo", saldo.getAsLong());
         d.put("costo", t.costo());
         d.put("devuelto", t.devuelto());
-        d.put("faltan", gacha.faltanParaSsr(jugadorId));
+        d.put("piedad", piedad());
         d.put("cartas", cartas);
         return d;
     }

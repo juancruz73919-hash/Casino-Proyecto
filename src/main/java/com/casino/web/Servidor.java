@@ -11,6 +11,7 @@ import com.casino.guardado.Guardable;
 import com.casino.guardado.GuardadoService;
 import com.casino.juegos.JuegosDisponibles;
 import com.casino.juegos.RegistroJuegos;
+import com.casino.juegos.pesca.AcuarioService;
 import com.casino.logros.LogrosService;
 import com.casino.misiones.MisionesService;
 import com.casino.modelo.Jugador;
@@ -21,9 +22,12 @@ import com.casino.tienda.TiendaService;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
+import java.awt.Desktop;
+import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,15 +45,26 @@ public class Servidor {
     private static final Rol ROL_JUGADOR = Rol.JUGADOR;
     private static final int PUERTO_POR_DEFECTO = 8080;
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) {
+        try {
+            arrancar(args);
+        } catch (IOException | IllegalArgumentException e) {
+            System.err.println();
+            System.err.println("No se pudo abrir el casino: " + e.getMessage());
+            System.exit(1);
+        }
+    }
+
+    private static void arrancar(String[] args) throws IOException {
         int puerto = leerPuerto(args);
         Path frontend = args.length > 0 ? resolverFrontend(Path.of(args[0])) : buscarFrontend();
         if (frontend == null || !Files.isRegularFile(frontend.resolve("index.html"))) {
-            throw new IOException("No encuentro frontend/index.html. Ejecuta desde la raíz del proyecto o pasa la carpeta frontend como primer argumento.");
+            throw new IOException("no encuentro frontend/index.html. Ejecuta desde la raíz del proyecto o pasa la carpeta frontend como primer argumento.");
         }
 
         Jugador jugador = new Jugador(1, "Jugador", ROL_JUGADOR);
-        RegistroJuegos registro = JuegosDisponibles.crear(new GeneradorReal());
+        AcuarioService acuario = new AcuarioService();
+        RegistroJuegos registro = JuegosDisponibles.crear(new GeneradorReal(), acuario);
         // Cada ronda terminada se anuncia a quien le interese: recompensas, misiones y logros
         EventosCasino eventos = new EventosCasino();
         ApuestaService servicio = new ApuestaService(registro, eventos);
@@ -77,19 +92,17 @@ public class Servidor {
                 "jefes", recompensas::jefesVencidos,
                 "remontadas", recompensas::remontadas,
                 "compras", () -> tienda.cuantosTiene(TiendaService.JUGADOR_UNICO),
-                "cartas", gacha::cartasDistintas));
+                "cartas", gacha::cartasDistintas,
+                "peces", acuario::especies));
         eventos.registrar(logros);
 
         // Tres ranuras de guardado, en la carpeta partidas/ junto a frontend/
-        GuardadoService guardado = new GuardadoService(frontend.toAbsolutePath().normalize().resolveSibling("partidas"),
-                List.of(guardarSaldo(jugador, servicio), recompensas, misiones, logros, tienda, gacha, codigos), servicio::cancelarRondas);
+        Path partidas = frontend.toAbsolutePath().normalize().resolveSibling("partidas");
+        GuardadoService guardado = new GuardadoService(partidas,
+                List.of(guardarSaldo(jugador, servicio), recompensas, misiones, logros, tienda, gacha, acuario, codigos), servicio::cancelarRondas);
 
-        HttpServer http;
-        try {
-            http = HttpServer.create(new InetSocketAddress("127.0.0.1", puerto), 0);
-        } catch (BindException e) {
-            throw new IOException("El puerto " + puerto + " ya está ocupado. Cierra el servidor anterior o usa otro puerto.", e);
-        }
+        HttpServer http = reservarPuerto(puerto, partidas);
+        InstanciaUnica.apuntar(partidas);
         guardado.arrancar();        // con el puerto ya reservado: así nunca hay dos servidores usando la partida
         http.createContext("/api", conGuardado(guardado, new ApiHandler(jugador, registro, servicio)));
         http.createContext("/api/codigos", conGuardado(guardado, new CodigosHandler(codigos)));
@@ -98,6 +111,7 @@ public class Servidor {
         http.createContext("/api/gacha", conGuardado(guardado, new GachaHandler(gacha, String.valueOf(jugador.getId()), () -> jugador.getBilletera().getSaldo())));
         http.createContext("/api/recompensas", conGuardado(guardado, new RecompensasHandler(recompensas)));
         http.createContext("/api/misiones", conGuardado(guardado, new MisionesHandler(misiones)));
+        http.createContext("/api/acuario", conGuardado(guardado, new AcuarioHandler(acuario)));
         http.createContext("/api/partidas", conGuardado(guardado, new PartidasHandler(guardado)));
         http.createContext("/", new ArchivosEstaticos(frontend));
         ExecutorService executor = Executors.newFixedThreadPool(8);
@@ -108,7 +122,46 @@ public class Servidor {
             guardado.guardar();
         }));
         http.start();
-        System.out.println("Casino listo en http://127.0.0.1:" + puerto + "  (frontend: " + frontend.toAbsolutePath() + ")");
+        String direccion = "http://127.0.0.1:" + puerto;
+        System.out.println("Casino listo en " + direccion + "  (frontend: " + frontend.toAbsolutePath() + ")");
+        System.out.println("Para cerrarlo, cierra esta ventana o pulsa Ctrl + C.");
+        abrirNavegador(direccion);
+    }
+
+    /** Si el puerto lo tiene un casino anterior, lo cierra y ocupa su lugar. */
+    private static HttpServer reservarPuerto(int puerto, Path partidas) throws IOException {
+        InetSocketAddress direccion = new InetSocketAddress("127.0.0.1", puerto);
+        try {
+            return HttpServer.create(direccion, 0);
+        } catch (BindException ocupado) {
+            if (InstanciaUnica.cerrarAnterior(partidas)) {
+                System.out.println("El casino ya estaba abierto: cierro el anterior y abro este.");
+                for (int i = 0; i < 30; i++) {          // el sistema tarda un instante en soltar el puerto
+                    try {
+                        return HttpServer.create(direccion, 0);
+                    } catch (BindException e) {
+                        try {
+                            Thread.sleep(100);
+                        } catch (InterruptedException x) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
+            }
+            throw new IOException("el puerto " + puerto + " lo está usando otro programa. "
+                    + "Cierra la otra ventana del casino (o el botón rojo de detener) y vuelve a intentarlo.", ocupado);
+        }
+    }
+
+    private static void abrirNavegador(String direccion) {
+        try {
+            if (!GraphicsEnvironment.isHeadless() && Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                Desktop.getDesktop().browse(URI.create(direccion));
+            }
+        } catch (IOException | RuntimeException e) {
+            System.out.println("Abre tú mismo esa dirección en el navegador.");
+        }
     }
 
     /** Atiende las peticiones de una en una y guarda la partida después de cada acción. */

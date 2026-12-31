@@ -65,14 +65,14 @@ function construirGacha() {
   const mensaje = el("p", "gacha-mensaje");
   mensaje.id = "gacha-mensaje";
   mensaje.setAttribute("role", "status");
-  const garantia = el("p", "gacha-garantia");
+  const garantia = el("div", "gacha-piedad");
   garantia.id = "gacha-garantia";
   texto.append(botones, mensaje, garantia);
   cartel.append(texto, arte);
 
   const p = d.probabilidades;
   const reglas = el("p", "gacha-reglas", "Probabilidades por carta: SSR " + p.SSR + " %, SR " + p.SR + " %, R " + p.R
-    + " %. La tirada de diez trae al menos una SR. Si una carta se repite, recuperas parte de lo pagado.");
+    + " %. Si una carta se repite, recuperas parte de lo pagado.");
 
   const album = el("div", "album");
   album.id = "album";
@@ -80,9 +80,32 @@ function construirGacha() {
   refrescarGacha();
 }
 
+// Piedad: cuánto falta, como mucho, para una épica (SR) y para una especial (SSR) aseguradas
+const NOMBRES_RAREZA = { SR: "épica", SSR: "especial" };
+function medidoresPiedad(piedad) {
+  return ["SR", "SSR"].map((r) => {
+    const { cada, faltan } = piedad[r], lleva = cada - faltan;
+    const m = el("div", "piedad " + r.toLowerCase() + (faltan === 1 ? " lista" : ""));
+    const texto = el("span", "piedad-texto");
+    texto.append(el("strong", null, "Carta " + NOMBRES_RAREZA[r] + " (" + r + ")"), el("span", null, faltan === 1 ? "¡Asegurada en la próxima!" : "asegurada en " + faltan));
+    const b = el("div", "piedad-barra");
+    b.setAttribute("role", "progressbar");
+    b.setAttribute("aria-valuemin", "0");
+    b.setAttribute("aria-valuemax", String(cada));
+    b.setAttribute("aria-valuenow", String(lleva));
+    b.setAttribute("aria-label", "Piedad de carta " + NOMBRES_RAREZA[r]);
+    b.style.setProperty("--partes", String(cada));
+    const i = el("i");
+    i.style.width = (100 * lleva) / cada + "%";
+    b.appendChild(i);
+    m.append(texto, b);
+    return m;
+  });
+}
+
 function refrescarGacha() {
   const d = gachaUI.datos;
-  $("gacha-garantia").textContent = d.faltan === 1 ? "Tu próxima carta es una SSR segura." : "SSR asegurada en " + d.faltan + " cartas como máximo.";
+  $("gacha-garantia").replaceChildren(...medidoresPiedad(d.piedad));
   const tengo = d.cartas.filter((c) => c.cantidad > 0).length;
   const cabecera = el("div", "album-cabecera");
   cabecera.append(el("h2", null, "Tu álbum"), el("p", null, tengo === d.cartas.length ? "¡Completo! " + tengo + " cartas" : tengo + " de " + d.cartas.length + " cartas"));
@@ -201,6 +224,7 @@ async function revelarTirada(r, veces) {
     giro.append(reverso, cara);
     const datos = el("span", "volteo-datos");
     datos.append(el("strong", null, c.nombre), el("small", c.nueva ? "nueva-carta" : "repetida", c.nueva ? "Nueva" : "Repetida: +" + c.devuelve.toLocaleString("es", MILES)));
+    if (c.piedad) datos.appendChild(el("small", "por-piedad", "Por piedad"));
     b.append(giro, datos);
     b.voltear = () => {
       if (b.classList.contains("abierta")) return;
@@ -250,7 +274,9 @@ async function revelarTirada(r, veces) {
   otra.type = "button";
   const volver = el("button", "secundario", "Ver el álbum");
   volver.type = "button";
-  pie.replaceChildren(el("p", null, partes.join(" y ") + "."), volver, otra);
+  const cuanto = el("div", "gacha-piedad");
+  cuanto.append(...medidoresPiedad(gachaUI.datos.piedad));
+  pie.replaceChildren(el("p", null, partes.join(" y ") + "."), cuanto, volver, otra);
   volver.focus();
 
   await new Promise((ok) => {

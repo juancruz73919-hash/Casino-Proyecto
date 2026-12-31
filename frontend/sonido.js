@@ -150,6 +150,30 @@ const Sonido = (() => {
       [2093, 2637, 3136].forEach((f) => tono(c, o, t + 0.2, { f, tipo: "triangle", dur: 0.9, vol: 0.09 }));
       for (let i = 0; i < 5; i++) tono(c, o, t + 0.32 + i * 0.06, { f: 3200 + (i % 3) * 420, tipo: "triangle", dur: 0.08, vol: 0.07 });
     },
+    // Torre: la puerta cruje, se abre a la luz (más aguda cada piso) o ruge el dragón
+    crujido(c, o, t) {
+      for (let i = 0; i < 7; i++) tono(c, o, t + i * 0.055, { f: 150 + (i % 3) * 38, f2: 120 + i * 13, tipo: "sawtooth", dur: 0.05, vol: 0.05 });
+    },
+    portal(c, o, t, op) {
+      const base = 440 * Math.pow(2, Math.min(10, (op && op.nota) || 1) / 6);
+      [1, 1.26, 1.5].forEach((k, i) => tono(c, o, t + i * 0.07, { f: base * k, tipo: "triangle", dur: 0.42, vol: 0.16 }));
+    },
+    rugido(c, o, t) {
+      golpe(c, o, t, { tipo: "lowpass", f: 900, f2: 140, dur: 1, vol: 0.55 });
+      tono(c, o, t, { f: 118, f2: 42, tipo: "sawtooth", dur: 0.95, vol: 0.2 });
+      tono(c, o, t + 0.04, { f: 83, f2: 37, tipo: "square", dur: 0.85, vol: 0.1 });
+    },
+    // Pesca: el hilo vuela, el agua salpica y algo tira
+    lanzarcana(c, o, t) { golpe(c, o, t, { f: 700, f2: 3200, q: 1.4, dur: 0.32, vol: 0.2 }); },
+    chapuzon(c, o, t, op) {
+      const v = op && op.suave ? 0.5 : 1;
+      golpe(c, o, t, { tipo: "lowpass", f: 1500, f2: 380, dur: 0.34, vol: 0.4 * v });
+      [0.06, 0.13, 0.21].forEach((x, i) => tono(c, o, t + x, { f: 520 + i * 210, f2: 900 + i * 260, dur: 0.07, vol: 0.09 * v }));
+    },
+    picada(c, o, t) {
+      tono(c, o, t, { f: 300, f2: 95, dur: 0.18, vol: 0.34 });
+      for (let i = 0; i < 6; i++) tono(c, o, t + 0.12 + i * 0.045, { f: 1500, tipo: "square", dur: 0.02, vol: 0.05 });
+    },
     // un cofre que se abre
     cofre(c, o, t) {
       golpe(c, o, t, { tipo: "lowpass", f: 700, dur: 0.14, vol: 0.4 });

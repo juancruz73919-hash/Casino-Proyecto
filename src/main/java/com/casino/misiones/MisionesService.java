@@ -32,15 +32,18 @@ public class MisionesService implements ObservadorRondas, Guardable {
                     new Mision("jugar_tragamonedas", "Tira de la palanca 6 veces", "tragamonedas", Tipo.JUGAR, 6, 300),
                     new Mision("jugar_ruleta", "Gira la ruleta de premios 5 veces", "ruleta", Tipo.JUGAR, 5, 300),
                     new Mision("jugar_carreras", "Apuesta en 3 carreras", "carreras", Tipo.JUGAR, 3, 300),
+                    new Mision("jugar_pesca", "Lanza el anzuelo 5 veces", "pesca", Tipo.JUGAR, 5, 300),
                     new Mision("jugar_mesas", "Juega en 4 mesas distintas", "", Tipo.MESAS, 4, 400)),
             List.of(
                     new Mision("ganar_blackjack", "Gana 2 manos de blackjack", "blackjack", Tipo.GANAR, 2, 400),
                     new Mision("ganar_dados", "Gana 3 veces en los dados", "dados", Tipo.GANAR, 3, 400),
                     new Mision("ganar_europea", "Acierta 2 veces en la ruleta europea", "ruleta_europea", Tipo.GANAR, 2, 400),
                     new Mision("ganar_carreras", "Acierta el caballo ganador", "carreras", Tipo.GANAR, 1, 400),
+                    new Mision("ganar_torre", "Cobra 2 veces en la Torre del dragón", "torre", Tipo.GANAR, 2, 400),
                     new Mision("ganar_cohete", "Retírate a tiempo del cohete 3 veces", "crash", Tipo.GANAR, 3, 400)),
             List.of(
                     new Mision("cohete_x3", "Cobra el cohete en ×3 o más", "crash", Tipo.MULTIPLICAR, 3, 600),
+                    new Mision("torre_x4", "Cobra ×4 o más en la Torre del dragón", "torre", Tipo.MULTIPLICAR, 4, 600),
                     new Mision("slots_x5", "Saca un premio de ×5 en la tragamonedas", "tragamonedas", Tipo.MULTIPLICAR, 5, 600),
                     new Mision("seguidas", "Gana 3 partidas seguidas", "", Tipo.SEGUIDAS, 3, 600),
                     new Mision("sumar", "Gana 1.500 chelines sumando partidas", "", Tipo.SUMAR, 1_500, 600)));
