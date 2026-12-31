@@ -490,7 +490,6 @@ main { max-width: 1140px; margin: 0 auto; padding: 26px 18px 56px; }
 /* ================= Mesa: manos, fichas, mesas de juego ================= */
 
 /* ---------- Fichas (selector y pila) ---------- */
-.fichas { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; width: 100%; }
 .ficha-v {
   --ficha: #b01e3c; --borde: #f8f2e6; --texto-ficha: #f8f2e6;
   position: relative; display: grid; place-items: center; box-sizing: border-box;
@@ -513,10 +512,6 @@ main { max-width: 1140px; margin: 0 auto; padding: 26px 18px 56px; }
 .ficha-v[data-valor="500"]  { --ficha: #6a2fb0; }
 .ficha-v[data-valor="1000"] { --ficha: #d9b45a; --borde: #4a3205; --texto-ficha: #2b1d04; }
 .ficha-v[data-valor="5000"] { --ficha: #0f6b4a; --borde: #d9b45a; --texto-ficha: #f8f2e6; }
-button.ficha { cursor: pointer; transition: transform .12s; }
-button.ficha:hover { transform: translateY(-4px); }
-button.ficha:active:not(:disabled) { transform: translateY(1px); }
-button.limpiar { margin: 0 0 0 6px; }
 
 /* ---------- Base de la mesa: tus manos y la pila ---------- */
 .base-mesa {

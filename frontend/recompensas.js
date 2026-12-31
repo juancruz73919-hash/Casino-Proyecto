@@ -108,6 +108,7 @@ const Recompensas = (() => {
     extras.appendChild(diaria);
     const reto = Jefe.boton(datos.jefe);
     if (reto) extras.appendChild(reto);
+    extras.appendChild(Misiones.boton());
     if (datos.saldo < datos.rescate.limite) extras.appendChild(botonRescate());
     hud.appendChild(extras);
     document.body.classList.toggle("rc-ardiendo", datos.racha >= 3);
@@ -182,7 +183,7 @@ const Recompensas = (() => {
       const antes = sesion.jugadorBase.apuestaMaxima;
       const ahora = Math.min(limiteCasino, datos.apuestaMaxima);
       sesion.jugadorBase.apuestaMaxima = ahora;
-      if (ahora !== antes && sesion.juego) { crearFichas(sesion.jugadorBase); $("monto").max = ahora; }
+      if (ahora !== antes && sesion.juego) { crearFichas(); $("monto").max = ahora; }
     }
     dibujar();
     aplicarTema(temaGuardado());
@@ -451,6 +452,7 @@ const Recompensas = (() => {
     panel.appendChild(texto);
     panel.appendChild(botones);
     ancla.after(panel);
+    setTimeout(() => { if (panel.isConnected) asomar(panel, true); }, 400);   // cuando termina de aparecer
   }
 
   /* ---------- fanfarrias ---------- */
@@ -482,6 +484,11 @@ const Recompensas = (() => {
       cifra = "";
       detalle = "Enciéndela en el panel de arriba";
       sonar("fiebre");
+    } else if (n.tipo === "mision") {
+      titulo = "¡Misión cumplida!";
+      cifra = "";
+      detalle = n.texto;
+      sonar("cofre");
     } else if (n.tipo === "racha") {
       titulo = "Racha de " + n.racha;
       cifra = "+" + num(n.monto);
@@ -520,6 +527,9 @@ const Recompensas = (() => {
     } catch (e) { /* sin novedades */ }
   }
 
-  return { boton, ventana, enFiebre, mostrarSaldo: () => datos && ponerSaldo(datos.saldo),
+  function anunciar(n) { cola.push(n); siguiente(); }
+
+  return { boton, ventana, cerrarVentana, barra, anunciar, limites: () => (datos ? datos.limites : []),
+           enFiebre, mostrarSaldo: () => datos && ponerSaldo(datos.saldo),
            iniciar, refrescar, trasRonda, ocultarDoble, abrirRescate, botonRescate: () => (datos && datos.saldo < datos.rescate.limite ? botonRescate() : null) };
 })();

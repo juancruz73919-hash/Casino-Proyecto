@@ -129,6 +129,16 @@ const Sonido = (() => {
       for (let i = 0; i < 3; i++) tono(c, o, t + i * 0.24, { f: 620, f2: 1240, tipo: "square", dur: 0.22, vol: 0.07 });
       [784, 988, 1175, 1568, 1976].forEach((f, i) => tono(c, o, t + 0.7 + i * 0.07, { f, tipo: "triangle", dur: 0.5, vol: 0.16 }));
     },
+    // el botón de jugar: un golpe hueco de madera lacada
+    jugar(c, o, t) {
+      golpe(c, o, t, { tipo: "lowpass", f: 420, dur: 0.12, vol: 0.5 });
+      tono(c, o, t, { f: 190, f2: 80, dur: 0.16, vol: 0.3 });
+      tono(c, o, t + 0.05, { f: 1320, tipo: "triangle", dur: 0.25, vol: 0.08 });
+    },
+    // vas con todo: dos latidos graves
+    latido(c, o, t) {
+      [0, 0.2, 0.85, 1.05].forEach((x) => tono(c, o, t + x, { f: 70, f2: 42, dur: 0.16, vol: 0.4 }));
+    },
     // un cofre que se abre
     cofre(c, o, t) {
       golpe(c, o, t, { tipo: "lowpass", f: 700, dur: 0.14, vol: 0.4 });

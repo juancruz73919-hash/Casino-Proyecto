@@ -1,5 +1,9 @@
 package com.casino.recompensas;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 /** Reglas de niveles: cuánta experiencia pide cada uno, su título y la apuesta máxima que permite. */
 public final class Niveles {
     private Niveles() {}
@@ -18,6 +22,15 @@ public final class Niveles {
         if (nivel >= 4) return 5_000;
         if (nivel >= 2) return 2_000;
         return 1_000;
+    }
+
+    /** Los niveles en los que sube la apuesta máxima, para que la página ponga los candados. */
+    public static List<Map<String, Object>> limites() {
+        List<Map<String, Object>> lista = new ArrayList<>();
+        for (int n = 1; n <= 20; n++) {
+            if (n == 1 || apuestaMaxima(n) > apuestaMaxima(n - 1)) lista.add(Map.of("nivel", n, "maximo", apuestaMaxima(n)));
+        }
+        return lista;
     }
 
     public static String titulo(int nivel) {

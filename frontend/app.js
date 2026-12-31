@@ -23,7 +23,8 @@ function motor(accion, multiplicador) {         // el ruido continuo del cohete
   try { if (typeof Sonido !== "undefined") Sonido.motor[accion](multiplicador); } catch (e) { /* sin audio */ }
 }
 const sesion = { juego: null, jugador: null, rondaId: null, vistas: {}, alSalir: [], turno: 0,
-                 apuesta: 0, fichas: {}, pilaPrevia: {}, temporizadorPila: null };   // vistas = lo ya dibujado (para animar solo lo nuevo)
+                 apuesta: 0, fichas: {}, pilaPrevia: {}, temporizadorPila: null,
+                 historial: [], enVuelo: {}, ultima: null, montoVisto: 0, juegos: [] };   // vistas = lo ya dibujado (para animar solo lo nuevo)
 
 // Animaciones. Por defecto se respeta lo que pide el sistema, pero el jugador manda: si elige algo
 // con el botón de movimiento, se recuerda. Con reducir = true las ruletas y cartas van directo al final.
@@ -79,6 +80,7 @@ function ponerSaldo(n) {
     s.classList.add(n > saldoAnterior ? "sube" : "baja");
   }
   saldoAnterior = n;
+  actualizarApuesta();                          // qué fichas te alcanzan ahora
 }
 
 async function ejecutar(peticion) {            // envuelve cada llamada: bloquea, muestra errores
@@ -86,7 +88,7 @@ async function ejecutar(peticion) {            // envuelve cada llamada: bloquea
   bloquear(true);
   try { await dibujarRonda(await peticion()); }
   catch (e) { mostrarError(e.message); }
-  finally { bloquear(false); }
+  finally { bloquear(false); actualizarApuesta(); }
 }
 
 /* ---------- Mensaje dorado de premio ---------- */
@@ -150,8 +152,8 @@ function lloverMonedas(capa, cuantas, dur) {    // koban: las monedas ovaladas d
 /* ---------- Manos, fichas y pila de apuesta ---------- */
 const DENOMINACIONES = [5000, 1000, 500, 100, 50, 10, 5, 1];    // para repartir un monto en fichas
 const SELECTOR_FICHAS = [10, 50, 100, 500, 1000, 5000];           // fichas que puedes tocar para apostar
-const PASO_FICHA = 10;                                       // píxeles que sobresale cada ficha dentro de una pila
-const MAX_VISIBLES = 8;                                    // más fichas que esto se resumen con «×N»
+const PASO_FICHA = 8;                                        // píxeles que sobresale cada ficha dentro de una pila
+const MAX_VISIBLES = 10;                                   // más fichas que esto se resumen con «×N»
 
 function crearFicha(valor, clase, etiqueta) {
   const f = el(etiqueta || "div", "ficha-v" + (clase ? " " + clase : ""));
@@ -193,7 +195,21 @@ function fichasDeMonto(monto) {                 // {500: 3, 10: 1}
 
 function valorApuesta() { return Math.max(0, Math.floor(Number($("monto").value) || 0)); }
 
-// Dibuja las fichas sobre la mesa. animar: true = cae solo la ficha nueva; "todo" = caen las de cada montón.
+function contarHasta(nodo, desde, hasta) {      // el número grande sube o baja rodando
+  const poner = (n) => { nodo.textContent = n > 0 ? n.toLocaleString("es", MILES) + " " + unidad(n) : "—"; };
+  if (reducir || desde === hasta || !hasta) return poner(hasta);
+  poner(desde || 1);
+  const inicio = performance.now();
+  const paso = (t) => {
+    const k = Math.min(1, Math.max(0, (t - inicio) / 320));
+    poner(Math.round(desde + (hasta - desde) * (1 - Math.pow(1 - k, 3))));
+    if (k < 1 && nodo.isConnected) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+}
+
+// Dibuja las fichas sobre la mesa. animar: true = cae solo la ficha nueva;
+// "todo" = caen las de cada montón; "vuelo" = las que vienen por el aire esperan ocultas a que aterricen.
 function mostrarPila(monto, etiqueta, clase, animar) {
   const pila = $("pila");
   if (!pila) return;
@@ -204,11 +220,15 @@ function mostrarPila(monto, etiqueta, clase, animar) {
   fichasDe(monto).forEach(({ valor, cantidad }) => {
     const visibles = Math.min(cantidad, MAX_VISIBLES);
     const col = el("div", "pila-col");
+    col.dataset.valor = String(valor);
+    const volando = animar === "vuelo" ? Math.min(visibles, sesion.enVuelo[valor] || 0) : 0;
     col.style.height = (54 + (visibles - 1) * PASO_FICHA) + "px";
     for (let i = 0; i < visibles; i++) {
       const f = crearFicha(valor);
       f.style.bottom = (i * PASO_FICHA) + "px";
-      if (animar && !reducir && i === visibles - 1 && cantidad > (base[valor] || 0)) f.classList.add("cae");
+      f.style.marginLeft = ((i * 7 + valor) % 5 - 2) + "px";   // una pila de verdad nunca queda perfecta
+      if (i >= visibles - volando) f.classList.add("en-vuelo");
+      if (animar && animar !== "vuelo" && !reducir && i === visibles - 1 && cantidad > (base[valor] || 0)) f.classList.add("cae");
       col.appendChild(f);
     }
     if (cantidad > 1) col.appendChild(el("span", "pila-cantidad", "×" + cantidad));
@@ -220,42 +240,20 @@ function mostrarPila(monto, etiqueta, clase, animar) {
   sesion.pilaPrevia = nuevas;
   const placa = el("div", "pila-placa");
   placa.appendChild(el("span", "pila-etiqueta", etiqueta || "Tu apuesta"));
-  placa.appendChild(el("strong", null, monto > 0 ? monto.toLocaleString("es", MILES) + " " + unidad(monto) : "—"));
+  const cifra = el("strong");
+  placa.appendChild(cifra);
+  fichas.classList.toggle("apretadas", Object.keys(nuevas).length > 3);
   pila.replaceChildren(fichas, placa);
-}
-
-function refrescarApuesta(animar) {              // el monto sale de las fichas que hay sobre la mesa
-  const monto = sumaFichas();
-  $("monto").value = monto > 0 ? String(monto) : "";
-  mostrarPila(monto, "Tu apuesta", "", animar);
-}
-
-function agregarFicha(valor) {
-  clearTimeout(sesion.temporizadorPila);
-  const max = sesion.jugador ? sesion.jugador.apuestaMaxima : Infinity;
-  if (valorApuesta() + valor > max) return mostrarError("La apuesta máxima es " + max.toLocaleString("es", MILES) + ".");
-  mostrarError("");
-  gesto("apostar");
-  sonar("ficha");
-  if (sumaFichas() !== valorApuesta()) sesion.fichas = fichasDeMonto(valorApuesta());   // por si escribiste el monto a mano
-  sesion.fichas[valor] = (sesion.fichas[valor] || 0) + 1;
-  refrescarApuesta(true);
-}
-
-function quitarFicha(valor) {                   // tocar un montón de la mesa quita una ficha (solo entre rondas)
-  if ($("apuesta").hidden) return;
-  clearTimeout(sesion.temporizadorPila);
-  if (!sesion.fichas[valor]) return;
-  sesion.fichas[valor]--;
-  sonar("ficha", { suave: true });
-  refrescarApuesta();
+  contarHasta(cifra, sesion.montoVisto, monto);
+  sesion.montoVisto = monto;
+  actualizarApuesta();
 }
 
 // Lo que pasa con las fichas al terminar la ronda: premio, devolución o la casa se las lleva
 function efectoFinalPila(res) {
   if (sesion.vistas.finalPila === sesion.rondaId) return;   // si se dibuja dos veces la misma ronda, solo suena una
   sesion.vistas.finalPila = sesion.rondaId;
-  setTimeout(() => revisarLogros(true), 1200);   // tras el sonido del premio: ¿se desbloqueó algo?
+  setTimeout(() => { revisarLogros(true); Misiones.refrescar(true); }, 1200);   // tras el sonido del premio: ¿se desbloqueó algo?
   Recompensas.trasRonda(res, sesion.apuesta || 0);
   clearTimeout(sesion.temporizadorPila);
   const pago = res.montoPago, apostado = sesion.apuesta || 0;
@@ -669,6 +667,12 @@ function renderTragamonedas(e, cont) {
     return n;
   });
   maquina.appendChild(carretes);
+  const palanca = el("button", "palanca");       // tirar de ella es lo mismo que el botón de jugar
+  palanca.type = "button";
+  palanca.setAttribute("aria-label", "Tirar de la palanca");
+  palanca.append(el("i", "palanca-vara"), el("i", "palanca-bola"));
+  palanca.addEventListener("click", jugar);
+  maquina.appendChild(palanca);
   cont.appendChild(maquina);
   cont.appendChild(tablaPagos(d.pagos));
   if (!d.carretes) return null;                 // aún no se ha girado
@@ -685,6 +689,7 @@ function renderTragamonedas(e, cont) {
     cerrar();
     return null;
   }
+  palanca.classList.add("baja");
   // El resultado real ya lo decidió el servidor: esto es solo la animación (Math.random es solo visual).
   return new Promise((resolver) => {
     const casi = final[0] === final[1];         // solo hay suspenso si de verdad salieron dos iguales
@@ -1453,7 +1458,8 @@ function mesaEnEspera(juego) {                  // lo que se ve al abrir una mes
 }
 
 // Juegos con interfaz propia (el resto usa los botones y el formulario de apuesta genéricos)
-const INICIOS_MESA = { blackjack: renderBlackjack, dados: renderDados };   // mesa vacía antes de apostar
+const INICIOS_MESA = { blackjack: renderBlackjack, dados: renderDados,
+                       tragamonedas: (e, cont) => renderTragamonedas({ datos: {} }, cont) };   // mesa vacía antes de apostar
 const SIN_BOTONES = new Set(["ruleta_europea", "crash"]);   // dibujan ellos mismos sus acciones
 const FORMULARIO_PROPIO = new Set(["raspa"]);               // eligen el precio con su propio mostrador
 const PIE = {                                                // contenido extra debajo del resultado
@@ -1665,10 +1671,11 @@ async function comprarArticulo(articulo, boton) {
     const r = await api("/api/tienda/comprar", "POST", { articulo: articulo.id });
     tiendaUI.saldo = r.saldo;
     const guardado = tiendaUI.articulos.find((a) => a.id === articulo.id);
-    if (guardado) guardado.comprado = true;
+    if (guardado) guardado.comprado = guardado.puesto = true;
+    vestirArticulos(tiendaUI.articulos);
     ponerSaldo(r.saldo);
     dibujarTienda();
-    mensajeTienda("¡Compraste «" + articulo.nombre + "»!", "ok");
+    mensajeTienda("¡Compraste «" + articulo.nombre + "»! Ya está puesto.", "ok");
     sonar("monedas");
   } catch (e) {
     boton.disabled = false;
@@ -1679,6 +1686,23 @@ async function comprarArticulo(articulo, boton) {
   }
 }
 
+// Lo que llevas puesto se marca en <body> y los colores salen de la hoja de estilos (apuestas.css)
+function vestirArticulos(articulos) {
+  articulos.forEach((a) => document.body.classList.toggle("lleva-" + a.id, !!a.puesto));
+}
+
+async function usarArticulo(a) {
+  try {
+    const d = await api("/api/tienda/usar", "POST", { articulo: a.id, puesto: !a.puesto });
+    tiendaUI.articulos = d.articulos;
+    vestirArticulos(d.articulos);
+    dibujarTienda();
+    sonar("carta");
+    const b = document.querySelector('.articulo[data-id="' + a.id + '"] button');
+    if (b) b.focus();
+  } catch (e) { mensajeTienda(e.message, "error"); }
+}
+
 function tarjetaArticulo(a) {
   const t = el("div", "articulo" + (a.comprado ? " comprado" : ""));
   t.dataset.id = a.id;
@@ -1687,10 +1711,13 @@ function tarjetaArticulo(a) {
   t.append(icono, el("span", "articulo-categoria", a.categoria), el("h3", "articulo-nombre", a.nombre), el("p", "articulo-desc", a.descripcion));
   const pie = el("div", "articulo-pie");
   pie.appendChild(el("span", "articulo-precio", a.precio.toLocaleString("es", MILES) + " " + unidad(a.precio)));
-  const boton = el("button", a.comprado ? "comprado-btn" : null, a.comprado ? "Comprado ✓" : "Comprar");
+  const boton = el("button", a.comprado ? "secundario usar-btn" : null, a.comprado ? (a.puesto ? "Quitar" : "Usar") : "Comprar");
   boton.type = "button";
-  if (a.comprado) boton.disabled = true;
-  else boton.addEventListener("click", () => pedirCompra(a, boton));
+  if (a.comprado) {
+    pie.firstChild.textContent = a.puesto ? "En uso ✓" : "Comprado ✓";
+    boton.setAttribute("aria-label", boton.textContent + " " + a.nombre);
+    boton.addEventListener("click", () => usarArticulo(a));
+  } else boton.addEventListener("click", () => pedirCompra(a, boton));
   pie.appendChild(boton);
   t.appendChild(pie);
   return t;
@@ -1755,7 +1782,7 @@ function construirTienda() {
   const mensaje = el("p", "codigos-mensaje");
   mensaje.id = "tienda-mensaje";
   mensaje.setAttribute("role", "status");
-  const nota = el("p", "tienda-nota", "Por ahora los artículos solo se compran y se guardan: sus efectos en el juego llegarán más adelante.");
+  const nota = el("p", "tienda-nota", "Lo que compras se estrena al momento, y puedes quitarlo o ponerlo cuando quieras.");
   const cerrar = el("button", "secundario", "Cerrar");
   cerrar.type = "button";
   caja.append(cabecera, lista, mensaje, nota, cerrar);
@@ -2017,7 +2044,7 @@ async function dibujarRonda(r) {
   if (r.rondaId !== sesion.rondaId) {           // ronda nueva: todo se anima y tu apuesta queda sobre la mesa
     sesion.vistas = {};
     clearTimeout(sesion.temporizadorPila);
-    mostrarPila(sesion.apuesta, "Apostado", "", "todo");
+    mostrarPila(sesion.apuesta, "Apostado", "", true);
   }
   sesion.rondaId = r.rondaId;
   const e = r.estado;
@@ -2032,7 +2059,7 @@ async function dibujarRonda(r) {
   if (espera) await espera;                    // si el juego anima, esperamos antes de mostrar el resultado
   if (turno !== sesion.turno) {                // te fuiste a otra pantalla mientras giraba: solo se actualiza lo tuyo
     ponerSaldo(r.saldo);
-    if (e.terminada) { revisarLogros(true); Recompensas.refrescar(); }
+    if (e.terminada) { revisarLogros(true); Recompensas.refrescar(); Misiones.refrescar(true); }
     return;
   }
 
@@ -2056,27 +2083,7 @@ async function dibujarRonda(r) {
   }
   $("apuesta").hidden = !e.terminada || FORMULARIO_PROPIO.has(sesion.juego.id);   // la apuesta solo se muestra entre rondas
   if (e.terminada && e.resultado) efectoFinalPila(e.resultado);
-}
-
-function crearFichas(jugador) {
-  const cont = $("fichas");
-  cont.replaceChildren();
-  SELECTOR_FICHAS.filter((v) => v <= jugador.apuestaMaxima).forEach((v) => {
-    const b = crearFicha(v, "ficha", "button");
-    b.type = "button";
-    b.setAttribute("aria-label", "Añadir una ficha de " + v);
-    b.addEventListener("click", () => agregarFicha(v));
-    cont.appendChild(b);
-  });
-  const limpiar = el("button", "secundario limpiar", "Limpiar");
-  limpiar.type = "button";
-  limpiar.addEventListener("click", () => {
-    clearTimeout(sesion.temporizadorPila);
-    if (sumaFichas() > 0) sonar("fichas");
-    sesion.fichas = {};
-    refrescarApuesta();
-  });
-  cont.appendChild(limpiar);
+  asomar(!res.hidden ? res : $("acciones").childElementCount ? $("acciones") : $("tablero"), true);
 }
 
 function abrirJuego(juego, jugador) {
@@ -2094,15 +2101,20 @@ function abrirJuego(juego, jugador) {
   $("monto").min = jugador.apuestaMinima;
   $("monto").max = jugador.apuestaMaxima;
   $("monto").value = "";
-  crearFichas(jugador);
   clearTimeout(sesion.temporizadorPila);
   sesion.apuesta = 0;
   sesion.fichas = {};
   sesion.pilaPrevia = {};
+  sesion.historial = [];
+  sesion.enVuelo = {};
+  sesion.montoVisto = 0;
+  vestirBotonJugar(juego);
+  crearFichas();
   mostrarPila(0, FORMULARIO_PROPIO.has(juego.id) ? "Elige tu cartón" : "Tu apuesta");
   if (INICIOS_MESA[juego.id]) INICIOS_MESA[juego.id](null, $("tablero"));
   else if (!FORMULARIO_PROPIO.has(juego.id)) mesaEnEspera(juego);
   if (PIE[juego.id]) PIE[juego.id]({ terminada: true }, $("acciones"));
+  if (!FORMULARIO_PROPIO.has(juego.id)) asomar($("pila"));   // la mesa y las fichas, a la vista desde el principio
 }
 
 async function iniciar() {
@@ -2114,6 +2126,7 @@ async function iniciar() {
     $("rol").hidden = !jugador.ilimitado;
     ponerSaldo(jugador.saldo);
 
+    sesion.juegos = juegos;
     juegos.forEach((j) => {
       const b = el("button", "tarjeta");
       b.type = "button";
@@ -2124,6 +2137,9 @@ async function iniciar() {
       $("juegos").appendChild(b);
     });
 
+    prepararApuesta();
+    Misiones.refrescar(false);
+    api("/api/tienda").then((d) => vestirArticulos(d.articulos)).catch(() => {});   // lo comprado que llevas puesto
     await Recompensas.iniciar(jugador);        // nivel, límite de apuesta, cofre y bote
     $("abrir-partidas").addEventListener("click", Partidas.abrir);
     Partidas.refrescar();
@@ -2134,24 +2150,6 @@ async function iniciar() {
     $("inicio").addEventListener("click", () => irA("portada"));
     $("volver").addEventListener("click", () => irA("lobby"));
     construirBase();
-    $("apuesta").noValidate = true;             // validamos nosotros, con mensajes en español
-    $("monto").addEventListener("input", () => {   // si escribes el monto, la mesa lo reparte en fichas
-      clearTimeout(sesion.temporizadorPila);
-      sesion.fichas = fichasDeMonto(valorApuesta());
-      mostrarPila(valorApuesta(), "Tu apuesta");
-    });
-    $("apuesta").addEventListener("submit", (ev) => {
-      ev.preventDefault();
-      const monto = Number($("monto").value);
-      const j = sesion.jugador;
-      if (!Number.isInteger(monto)) return mostrarError("La apuesta debe ser un número entero.");
-      if (monto < j.apuestaMinima) return mostrarError("Apuesta mínima: " + j.apuestaMinima.toLocaleString("es", MILES) + ". Toca las fichas para apostar.");
-      if (monto > j.apuestaMaxima) return mostrarError("Apuesta máxima: " + j.apuestaMaxima.toLocaleString("es", MILES) + ".");
-      sesion.apuesta = monto;
-      gesto("apostar");
-      sonar("fichas");
-      ejecutar(() => api("/api/rondas", "POST", { juego: sesion.juego.id, monto }));
-    });
   } catch (e) {
     mostrarError(e.message);
   }
@@ -2159,7 +2157,7 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v13 · fiebre, zorro y partidas";
+const VERSION_FRONTEND = "v14 · mesa de apuestas y misiones";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();

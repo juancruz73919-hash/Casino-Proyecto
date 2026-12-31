@@ -169,6 +169,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
                 "xp", xp, "xpSiguiente", Niveles.xpParaSubir(nivel), "apuestaMaxima", apuestaMaxima(),
                 "racha", racha, "mejorRacha", mejorRacha, "bonoRacha", porcentajeRacha(racha),
                 "cofres", cofres, "rondasCofre", rondasCofre, "rondasPorCofre", RONDAS_POR_COFRE, "bote", bote);
+        d.put("limites", Niveles.limites());
         d.put("doble", dobleMonto > 0 ? mapa("monto", dobleMonto, "vueltas", dobleVueltas, "maximo", DOBLES_MAXIMOS) : null);
 
         LocalDate hoy = LocalDate.now(reloj);
@@ -186,6 +187,11 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     }
 
     /* ---------- cofre ---------- */
+    /** Un cofre de regalo (lo dan las misiones diarias). */
+    public synchronized void regalarCofre() {
+        cofres++;
+    }
+
     public synchronized Map<String, Object> abrirCofre() {
         if (cofres <= 0) throw new IllegalStateException("Todavía no tienes ningún cofre.");
         cofres--;

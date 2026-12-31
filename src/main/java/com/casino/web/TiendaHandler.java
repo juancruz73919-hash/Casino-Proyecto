@@ -18,6 +18,7 @@ import java.util.function.LongSupplier;
  * Rutas de la tienda (se registran en Servidor.java, aparte de ApiHandler):
  *   GET  /api/tienda           {"saldo":1000,"articulos":[{"id":...,"nombre":...,"precio":...,"comprado":false}]}
  *   POST /api/tienda/comprar   {"articulo":"cartas_moradas"}  ->  {"valido":true,"saldo":...,"articulo":"..."}
+ *   POST /api/tienda/usar      {"articulo":"cartas_moradas","puesto":true}
  * Va en el paquete web para poder usar su convertidor de JSON (Json es privado del paquete).
  */
 class TiendaHandler implements HttpHandler {
@@ -42,7 +43,7 @@ class TiendaHandler implements HttpHandler {
             if (ruta.equals("/api/tienda")) {
                 if (!"GET".equals(metodo)) { error(ex, 405, "Usa GET."); return; }
                 responder(ex, 200, listado());
-            } else if (ruta.equals("/api/tienda/comprar")) {
+            } else if (ruta.equals("/api/tienda/comprar") || ruta.equals("/api/tienda/usar")) {
                 if (!"POST".equals(metodo)) { error(ex, 405, "Usa POST."); return; }
                 String tipo = ex.getRequestHeaders().getFirst("Content-Type");
                 if (tipo == null || !tipo.toLowerCase().startsWith("application/json")) {
@@ -53,6 +54,12 @@ class TiendaHandler implements HttpHandler {
                 Object json = Json.leer(cuerpo);
                 String id = json instanceof Map<?, ?> m && m.get("articulo") instanceof String s ? s : "";
 
+                if (ruta.endsWith("/usar")) {
+                    boolean puesto = json instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("puesto"));
+                    tienda.usar(JUGADOR_UNICO, id, puesto);
+                    responder(ex, 200, listado());
+                    return;
+                }
                 TiendaService.Resultado r = tienda.comprar(JUGADOR_UNICO, id);
                 if (!r.valido()) { error(ex, 400, r.mensaje()); return; }
                 Map<String, Object> ok = new LinkedHashMap<>();
@@ -84,6 +91,7 @@ class TiendaHandler implements HttpHandler {
             m.put("descripcion", a.descripcion());
             m.put("precio", a.precio());
             m.put("comprado", tienda.tiene(JUGADOR_UNICO, a.id()));
+            m.put("puesto", tienda.lleva(JUGADOR_UNICO, a.id()));
             articulos.add(m);
         }
         Map<String, Object> cuerpo = new LinkedHashMap<>();

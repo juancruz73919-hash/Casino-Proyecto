@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="estilos.css">
   <link rel="stylesheet" href="gacha.css">
   <link rel="stylesheet" href="recompensas.css">
+  <link rel="stylesheet" href="apuestas.css">
 </head>
 <body>
   <p id="error" class="error" role="alert" hidden></p>
@@ -62,10 +63,17 @@
         <div id="resultado" class="resultado" role="status" hidden></div>
         <div id="acciones" class="acciones"></div>
         <form id="apuesta" class="apuesta">
-          <div id="fichas" class="fichas"></div>
-          <label for="monto">Apuesta</label>
-          <input id="monto" type="number" step="1" required>
-          <button type="submit">Apostar</button>
+          <div class="apuesta-fichas">
+            <div id="fichas" class="estuche"></div>
+            <div id="rapidos" class="rapidos">
+              <label class="exacto" for="monto">Monto exacto <input id="monto" type="number" inputmode="numeric" step="1"></label>
+            </div>
+          </div>
+          <button id="jugar" class="jugar" type="submit">
+            <span class="jugar-dibujo"></span>
+            <strong class="jugar-verbo">Pon fichas</strong>
+            <span class="jugar-monto"></span>
+          </button>
         </form>
       </div>
     </section>
@@ -77,6 +85,8 @@
   <script src="recompensas.js"></script>
   <script src="jefe.js"></script>
   <script src="partidas.js"></script>
+  <script src="misiones.js"></script>
+  <script src="apuestas.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

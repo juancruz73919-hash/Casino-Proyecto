@@ -12,6 +12,7 @@ import com.casino.guardado.GuardadoService;
 import com.casino.juegos.JuegosDisponibles;
 import com.casino.juegos.RegistroJuegos;
 import com.casino.logros.LogrosService;
+import com.casino.misiones.MisionesService;
 import com.casino.modelo.Jugador;
 import com.casino.modelo.Rol;
 import com.casino.recompensas.RecompensasService;
@@ -67,10 +68,13 @@ public class Servidor {
                 gacha, new GeneradorReal(), Clock.systemDefaultZone());
         eventos.registrar(recompensas);
         servicio.limitarApuesta(recompensas::apuestaMaxima);
+        MisionesService misiones = new MisionesService(String.valueOf(jugador.getId()), monto -> jugador.getBilletera().depositar(monto),
+                recompensas::regalarCofre, new GeneradorReal(), Clock.systemDefaultZone());
+        eventos.registrar(misiones);
 
         // Tres ranuras de guardado, en la carpeta partidas/ junto a frontend/
         GuardadoService guardado = new GuardadoService(frontend.toAbsolutePath().normalize().resolveSibling("partidas"),
-                List.of(guardarSaldo(jugador, servicio), recompensas, logros, tienda, gacha, codigos), servicio::cancelarRondas);
+                List.of(guardarSaldo(jugador, servicio), recompensas, misiones, logros, tienda, gacha, codigos), servicio::cancelarRondas);
 
         HttpServer http;
         try {
@@ -85,6 +89,7 @@ public class Servidor {
         http.createContext("/api/logros", conGuardado(guardado, new LogrosHandler(logros, String.valueOf(jugador.getId()))));
         http.createContext("/api/gacha", conGuardado(guardado, new GachaHandler(gacha, String.valueOf(jugador.getId()), () -> jugador.getBilletera().getSaldo())));
         http.createContext("/api/recompensas", conGuardado(guardado, new RecompensasHandler(recompensas)));
+        http.createContext("/api/misiones", conGuardado(guardado, new MisionesHandler(misiones)));
         http.createContext("/api/partidas", conGuardado(guardado, new PartidasHandler(guardado)));
         http.createContext("/", new ArchivosEstaticos(frontend));
         ExecutorService executor = Executors.newFixedThreadPool(8);
