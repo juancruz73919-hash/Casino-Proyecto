@@ -20,14 +20,36 @@ import java.util.function.LongConsumer;
  */
 public class TiendaService implements Guardable {
 
-    /** Para añadir un artículo basta una línea aquí (y su icono en iconoArticulo de app.js). */
+    /** Mientras no haya cuentas, todo el casino tiene un único jugador. */
+    public static final String JUGADOR_UNICO = "jugador-unico";
+
+    public static final String AMULETO_GATO = "amuleto_gato";
+    public static final String AMULETO_FAROL = "amuleto_farol";
+    public static final String AMULETO_LLAVE = "amuleto_llave";
+
+    /**
+     * Para añadir un artículo basta una línea aquí (y su dibujo en iconoArticulo de tienda.js).
+     * De cada categoría se lleva puesto uno a la vez.
+     */
     private static final List<Articulo> CATALOGO = List.of(
-            new Articulo("cartas_moradas", "Cartas moradas", "Cartas",
-                    "Un mazo morado con letras doradas para el blackjack.", 2_500),
-            new Articulo("dados_dorados", "Dados dorados", "Dados",
-                    "Dados bañados en oro para tus tiradas.", 5_000),
-            new Articulo("cohete_rojo", "Cohete rojo", "Cohete",
-                    "Pinta tu cohete de rojo y despega con estilo.", 3_000));
+            // estante de arriba: cartas y dados
+            new Articulo("cartas_moradas", "Cartas moradas", "Cartas", "Un mazo morado con letras doradas para el blackjack.", 2_500),
+            new Articulo("cartas_jade", "Cartas de jade", "Cartas", "Verdes, frías y pulidas a mano. Dicen que calman los nervios.", 3_500),
+            new Articulo("cartas_noche", "Cartas de medianoche", "Cartas", "Azul noche con letras de plata. Solo se barajan a oscuras.", 4_500),
+            new Articulo("dados_dorados", "Dados dorados", "Dados", "Dados bañados en oro para tus tiradas.", 5_000),
+            new Articulo("dados_rubi", "Dados de rubí", "Dados", "Tallados de una sola pieza. Pesan más que tu conciencia.", 4_000),
+            // estante del medio: cohetes y guantes
+            new Articulo("cohete_rojo", "Cohete rojo", "Cohete", "Pinta tu cohete de rojo y despega con estilo.", 3_000),
+            new Articulo("cohete_dorado", "Cohete imperial", "Cohete", "Casco de oro y una llama azul que se ve desde la luna.", 8_000),
+            new Articulo("guantes_rojos", "Guantes rojos", "Guantes", "Para que se te vea venir desde la otra punta de la mesa.", 1_500),
+            new Articulo("guantes_negros", "Guantes negros", "Guantes", "Seda negra con costuras de oro. Muy de película.", 2_500),
+            new Articulo("guantes_dorados", "Guantes de oro", "Guantes", "No abrigan nada, pero ¿quién mira eso?", 10_000),
+            // estante de abajo: fichas y amuletos
+            new Articulo("fichas_sakura", "Fichas de sakura", "Fichas", "Un canto rosa de flor de cerezo para todas tus fichas.", 4_000),
+            new Articulo("fichas_neon", "Fichas de neón", "Fichas", "Brillan solas. No preguntes con qué están hechas.", 6_000),
+            new Articulo(AMULETO_GATO, "Gato de la fortuna", "Amuleto", "Llévalo puesto y cada partida te da un 25 % más de experiencia.", 6_000),
+            new Articulo(AMULETO_FAROL, "Farol encendido", "Amuleto", "Llévalo puesto y la barra de fiebre se llena un 50 % más rápido.", 7_000),
+            new Articulo(AMULETO_LLAVE, "Llave maestra", "Amuleto", "Llévala puesta y ganas un cofre cada 8 partidas en vez de 10.", 7_000));
 
     public record Resultado(boolean valido, String mensaje, Articulo articulo) {}
 
@@ -73,11 +95,25 @@ public class TiendaService implements Guardable {
         return puestos.getOrDefault(jugadorId, Set.of()).contains(articuloId);
     }
 
-    /** Pone o quita algo ya comprado. */
+    public synchronized int cuantosTiene(String jugadorId) {
+        return comprados.getOrDefault(jugadorId, Set.of()).size();
+    }
+
+    /** Pone o quita algo ya comprado. Al ponerlo se quita lo que hubiera de la misma categoría. */
     public synchronized void usar(String jugadorId, String articuloId, boolean ponerlo) {
         if (!tiene(jugadorId, articuloId)) throw new IllegalArgumentException("Todavía no tienes ese artículo.");
         Set<String> en = puestos.computeIfAbsent(jugadorId, (id) -> new HashSet<>());
-        if (ponerlo) en.add(articuloId); else en.remove(articuloId);
+        if (!ponerlo) {
+            en.remove(articuloId);
+            return;
+        }
+        String categoria = categoria(articuloId);
+        en.removeIf((otro) -> categoria(otro).equals(categoria));
+        en.add(articuloId);
+    }
+
+    private static String categoria(String articuloId) {
+        return CATALOGO.stream().filter((a) -> a.id().equals(articuloId)).map(Articulo::categoria).findFirst().orElse("");
     }
 
     public List<Articulo> catalogo() {

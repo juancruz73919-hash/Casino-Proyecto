@@ -1439,7 +1439,7 @@ const ARTE = {
     ({ etiqueta: t, clase: ["gana", "pierde", "neutra", "pierde", "gana", "pierde", "gana", "todo", "neutra", "pierde", "gana", "pierde"][i] })))],
   ruleta_europea: () => [crearRueda(ORDEN_EUROPEA.map((n, i) => ({ etiqueta: String(n), clase: n === 0 ? "verde" : i % 2 ? "rojo" : "negro" })), true)],
   carreras: () => ["morado", "verde", "azul", "rojo"].map((c) => el("span", "caballo " + c, "♞\uFE0E")),
-  crash: () => [iconoArticulo("cohete_rojo")],
+  crash: () => [iconoArticulo(coheteActual)],
   raspa: () => ["papel", "plata", "oro"].map((n) => { const b = el("div", "mini-carton " + n); b.appendChild(crearFigura({ papel: "TREBOL", plata: "ESTRELLA", oro: "CORONA" }[n])); return b; }),
 };
 function arteJuego(id) {
@@ -1574,248 +1574,58 @@ function prepararCodigos() {
   });
 }
 
-/* ---------- Tienda ---------- */
-// Se compra con el saldo del servidor. Por ahora los artículos solo se guardan: aún no cambian el aspecto del juego.
-const tiendaUI = { abierta: false, origen: null, articulos: [], saldo: 0, pendiente: null };
-
 let idsSvg = 0;
 function idUnico(base) { return base + "-" + (++idsSvg); }   // cada degradado necesita un id propio en toda la página
-
-function iconoArticulo(id) {
-  const s = svg("svg", { viewBox: "0 0 80 80", class: "icono-articulo", "aria-hidden": "true" });
-  const defs = svg("defs", {});
-  s.appendChild(defs);
-  const degradado = (base, a, b) => {
-    const gid = idUnico(base);
-    const g = svg("linearGradient", { id: gid, x1: 0, y1: 0, x2: 1, y2: 1 });
-    g.appendChild(svg("stop", { offset: "0", "stop-color": a }));
-    g.appendChild(svg("stop", { offset: "1", "stop-color": b }));
-    defs.appendChild(g);
-    return "url(#" + gid + ")";
-  };
-  const add = (padre, etiqueta, atributos) => padre.appendChild(svg(etiqueta, atributos));
-
-  if (id === "cartas_moradas") {                // dos cartas moradas con borde dorado
-    const morado = degradado("ic-morado", "#9a5be0", "#3a1560");
-    add(s, "rect", { x: 12, y: 16, width: 34, height: 50, rx: 5, fill: "#2a0f47", stroke: "#d9b45a", "stroke-width": 1.5, transform: "rotate(-14 29 41)" });
-    const g = svg("g", { transform: "rotate(9 48 40)" });
-    s.appendChild(g);
-    add(g, "rect", { x: 30, y: 14, width: 36, height: 52, rx: 5, fill: morado, stroke: "#d9b45a", "stroke-width": 2 });
-    const a = svg("text", { x: 35, y: 28, class: "ic-carta-letra" });
-    a.textContent = "A";
-    g.appendChild(a);
-    const pica = svg("text", { x: 48, y: 52, "text-anchor": "middle", class: "ic-carta-palo" });
-    pica.textContent = "♠";
-    g.appendChild(pica);
-  } else if (id === "dados_dorados") {          // dos dados dorados
-    const oro = degradado("ic-oro", "#f8e4a8", "#a8832c");
-    const atras = svg("g", { transform: "rotate(-12 28 48)" });
-    s.appendChild(atras);
-    add(atras, "rect", { x: 10, y: 30, width: 36, height: 36, rx: 8, fill: oro, stroke: "#7a5a14", "stroke-width": 1.5 });
-    [[19, 39], [28, 48], [37, 57]].forEach(([cx, cy]) => add(atras, "circle", { cx, cy, r: 3.3, fill: "#3a2705" }));
-    const delante = svg("g", { transform: "rotate(10 52 30)" });
-    s.appendChild(delante);
-    add(delante, "rect", { x: 34, y: 12, width: 36, height: 36, rx: 8, fill: oro, stroke: "#7a5a14", "stroke-width": 1.5 });
-    [[42, 20], [62, 20], [52, 30], [42, 40], [62, 40]].forEach(([cx, cy]) => add(delante, "circle", { cx, cy, r: 3.3, fill: "#3a2705" }));
-  } else if (id === "cohete_rojo") {             // un cohete rojo despegando
-    const rojo = degradado("ic-rojo", "#ff7088", "#a3202f");
-    const oro = degradado("ic-llama", "#f8e4a8", "#d9a030");
-    const g = svg("g", { transform: "rotate(35 40 40)" });
-    s.appendChild(g);
-    add(g, "path", { d: "M35 63 Q40 82 45 63 Z", fill: oro });
-    add(g, "path", { d: "M30 44 L15 63 L30 56 Z M50 44 L65 63 L50 56 Z", fill: "#7d1230", stroke: "#4a0c1e", "stroke-width": 1 });
-    add(g, "rect", { x: 34, y: 58, width: 12, height: 6, rx: 1.5, fill: "#3a1560" });
-    add(g, "path", { d: "M40 6 C54 20 56 42 50 58 L30 58 C24 42 26 20 40 6 Z", fill: rojo, stroke: "#6d1534", "stroke-width": 1.5 });
-    add(g, "circle", { cx: 40, cy: 30, r: 6.5, fill: "#dfefff", stroke: "#f8f2e6", "stroke-width": 2 });
-  } else {                                       // artículo sin icono propio: un regalo
-    add(s, "rect", { x: 16, y: 32, width: 48, height: 34, rx: 4, fill: "#6a2fb0", stroke: "#d9b45a", "stroke-width": 2 });
-    add(s, "rect", { x: 12, y: 24, width: 56, height: 12, rx: 3, fill: "#8a4fd1", stroke: "#d9b45a", "stroke-width": 2 });
-    add(s, "rect", { x: 37, y: 24, width: 6, height: 42, fill: "#d9b45a" });
-  }
-  return s;
-}
-
-function mensajeTienda(texto, tipo) {
-  const m = $("tienda-mensaje");
-  m.textContent = texto;
-  m.className = "codigos-mensaje" + (tipo ? " " + tipo : "");
-}
-
-function cancelarPendiente() {                  // vuelve «¿Confirmar?» a «Comprar»
-  const p = tiendaUI.pendiente;
-  if (!p) return;
-  clearTimeout(p.reloj);
-  p.boton.textContent = "Comprar";
-  p.boton.classList.remove("confirmar");
-  tiendaUI.pendiente = null;
-}
-
-// La compra pide confirmación: una primera pulsación y otra para confirmar (evita compras sin querer)
-function pedirCompra(articulo, boton) {
-  const p = tiendaUI.pendiente;
-  if (p && p.id === articulo.id) {
-    clearTimeout(p.reloj);
-    tiendaUI.pendiente = null;
-    return comprarArticulo(articulo, boton);
-  }
-  cancelarPendiente();
-  boton.textContent = "¿Confirmar?";
-  boton.classList.add("confirmar");
-  tiendaUI.pendiente = { id: articulo.id, boton, reloj: setTimeout(cancelarPendiente, 3500) };
-  mensajeTienda("Pulsa otra vez para confirmar la compra de «" + articulo.nombre + "».", "");
-}
-
-async function comprarArticulo(articulo, boton) {
-  boton.disabled = true;
-  try {
-    const r = await api("/api/tienda/comprar", "POST", { articulo: articulo.id });
-    tiendaUI.saldo = r.saldo;
-    const guardado = tiendaUI.articulos.find((a) => a.id === articulo.id);
-    if (guardado) guardado.comprado = guardado.puesto = true;
-    vestirArticulos(tiendaUI.articulos);
-    ponerSaldo(r.saldo);
-    dibujarTienda();
-    mensajeTienda("¡Compraste «" + articulo.nombre + "»! Ya está puesto.", "ok");
-    sonar("monedas");
-  } catch (e) {
-    boton.disabled = false;
-    boton.textContent = "Comprar";
-    boton.classList.remove("confirmar");
-    sonar("error");
-    mensajeTienda(e.message, "error");
-  }
-}
-
-// Lo que llevas puesto se marca en <body> y los colores salen de la hoja de estilos (apuestas.css)
-function vestirArticulos(articulos) {
-  articulos.forEach((a) => document.body.classList.toggle("lleva-" + a.id, !!a.puesto));
-}
-
-async function usarArticulo(a) {
-  try {
-    const d = await api("/api/tienda/usar", "POST", { articulo: a.id, puesto: !a.puesto });
-    tiendaUI.articulos = d.articulos;
-    vestirArticulos(d.articulos);
-    dibujarTienda();
-    sonar("carta");
-    const b = document.querySelector('.articulo[data-id="' + a.id + '"] button');
-    if (b) b.focus();
-  } catch (e) { mensajeTienda(e.message, "error"); }
-}
-
-function tarjetaArticulo(a) {
-  const t = el("div", "articulo" + (a.comprado ? " comprado" : ""));
-  t.dataset.id = a.id;
-  const icono = el("div", "articulo-icono");
-  icono.appendChild(iconoArticulo(a.id));
-  t.append(icono, el("span", "articulo-categoria", a.categoria), el("h3", "articulo-nombre", a.nombre), el("p", "articulo-desc", a.descripcion));
-  const pie = el("div", "articulo-pie");
-  pie.appendChild(el("span", "articulo-precio", a.precio.toLocaleString("es", MILES) + " " + unidad(a.precio)));
-  const boton = el("button", a.comprado ? "secundario usar-btn" : null, a.comprado ? (a.puesto ? "Quitar" : "Usar") : "Comprar");
-  boton.type = "button";
-  if (a.comprado) {
-    pie.firstChild.textContent = a.puesto ? "En uso ✓" : "Comprado ✓";
-    boton.setAttribute("aria-label", boton.textContent + " " + a.nombre);
-    boton.addEventListener("click", () => usarArticulo(a));
-  } else boton.addEventListener("click", () => pedirCompra(a, boton));
-  pie.appendChild(boton);
-  t.appendChild(pie);
-  return t;
-}
-
-function dibujarTienda() {
-  tiendaUI.pendiente = null;
-  $("tienda-saldo").textContent = "Tu saldo: " + tiendaUI.saldo.toLocaleString("es", MILES) + " " + unidad(tiendaUI.saldo);
-  $("tienda-lista").replaceChildren(...tiendaUI.articulos.map(tarjetaArticulo));
-}
-
-async function cargarTienda() {
-  $("tienda-lista").replaceChildren(el("p", "tienda-cargando", "Cargando la tienda…"));
-  try {
-    const d = await api("/api/tienda");
-    tiendaUI.articulos = d.articulos;
-    tiendaUI.saldo = d.saldo;
-    dibujarTienda();
-  } catch (e) {
-    $("tienda-lista").replaceChildren();
-    mensajeTienda(/ruta|404|not found/i.test(e.message)
-      ? "El servidor aún no tiene la tienda conectada (falta añadir la ruta en Servidor.java)."
-      : e.message, "error");
-  }
-}
-
-function abrirTienda(origen) {
-  construirTienda();
-  tiendaUI.origen = origen || document.activeElement;
-  tiendaUI.abierta = true;
-  $("tienda").hidden = false;
-  mensajeTienda("");
-  cargarTienda();
-  $("tienda").querySelector(".secundario").focus();
-}
-
-function cerrarTienda() {
-  if (!tiendaUI.abierta) return;
-  cancelarPendiente();
-  tiendaUI.abierta = false;
-  $("tienda").hidden = true;
-  if (tiendaUI.origen && tiendaUI.origen.focus) tiendaUI.origen.focus();
-}
-
-function construirTienda() {
-  if ($("tienda")) return;
-  const fondo = el("div", "modal");
-  fondo.id = "tienda";
-  fondo.hidden = true;
-  const caja = el("div", "modal-caja modal-tienda");
-  caja.setAttribute("role", "dialog");
-  caja.setAttribute("aria-modal", "true");
-  caja.setAttribute("aria-labelledby", "tienda-titulo");
-  const cabecera = el("div", "tienda-cabecera");
-  const titulo = el("h2", null, "Tienda");
-  titulo.id = "tienda-titulo";
-  const saldo = el("p", "tienda-saldo");
-  saldo.id = "tienda-saldo";
-  cabecera.append(titulo, saldo);
-  const lista = el("div", "tienda-lista");
-  lista.id = "tienda-lista";
-  const mensaje = el("p", "codigos-mensaje");
-  mensaje.id = "tienda-mensaje";
-  mensaje.setAttribute("role", "status");
-  const nota = el("p", "tienda-nota", "Lo que compras se estrena al momento, y puedes quitarlo o ponerlo cuando quieras.");
-  const cerrar = el("button", "secundario", "Cerrar");
-  cerrar.type = "button";
-  caja.append(cabecera, lista, mensaje, nota, cerrar);
-  fondo.appendChild(caja);
-  document.body.appendChild(fondo);
-
-  cerrar.addEventListener("click", cerrarTienda);
-  fondo.addEventListener("click", (ev) => { if (ev.target === fondo) cerrarTienda(); });
-  document.addEventListener("keydown", (ev) => {
-    if (!tiendaUI.abierta) return;
-    if (ev.key === "Escape") return cerrarTienda();
-    if (ev.key === "Tab") {                     // el foco se queda dentro de la ventana
-      const orden = [...caja.querySelectorAll("button:not([disabled])")];
-      if (!orden.length) return;
-      const i = orden.indexOf(document.activeElement);
-      const siguiente = orden[(i + (ev.shiftKey ? orden.length - 1 : 1)) % orden.length];
-      ev.preventDefault();
-      siguiente.focus();
-    }
-  });
-}
-
-function prepararTienda() {
-  ["abrir-tienda", "tienda-barra"].forEach((id) => {
-    const b = $(id);
-    if (b) b.addEventListener("click", () => abrirTienda(b));
-  });
-}
 
 /* ---------- Logros ---------- */
 // El servidor cuenta lo que ganas en cada ronda y desbloquea los logros solo. Aquí solo se muestran:
 // apagados mientras no se cumplen y iluminados cuando se consiguen.
 const logrosUI = { abierto: false, origen: null, lista: [], conocidos: null, sinVer: 0 };
+
+// Emblemas de los logros, sobre una medalla lacada. d = trazo relleno; linea = trazo sin relleno; texto = cifra.
+const EMBLEMAS = {
+  primera: { d: "M40 19l6.5 13.5 14.5 2-10.6 10.2 2.6 14.8L40 52.300l-13 7.200 2.600-14.800L19 34.500l14.500-2z" },
+  mesas_8: { linea: "M40 20a20 20 0 1 0 .01 0M40 20V60M20 40H60M26 26L54 54M54 26L26 54" },
+  partidas_100: { texto: "100", tam: 24 },
+  ganar_250k: { d: "M20 54L16 28L29 39L40 21L51 39L64 28L60 54ZM20 57H60V62H20Z" },
+  golpe_10k: { d: "M45 15L24 44H37L33 66L57 34H43Z" },
+  remontada: { d: "M40 15L54 33H46V44H34V33H26Z", linea: "M18 38Q20 60 40 60Q60 60 62 38M27 45Q30 52 40 52Q50 52 53 45" },
+  blackjack_10: { texto: "21", tam: 30 },
+  carreras_5: { linea: "M29 59Q15 36 27 24Q40 14 53 24Q65 36 51 59M27 33v.1M53 33v.1M25 45v.1M55 45v.1" },
+  cohete_x10: { icono: "cohete_dorado" },
+  slots_x15: { d: "M40 17a4 4 0 0 1 4 4c9 2 12 10 12 19v10l5 6H19l5-6V40c0-9 3-17 12-19a4 4 0 0 1 4-4zM34 59h12a6 6 0 0 1-12 0z" },
+  racha_5: { d: "M41 14c4 12 17 18 17 32a18 17 0 0 1-36 0c0-9 6-13 10-20 1 7 4 9 6 11-2-9-1-16 3-23z" },
+  nivel_10: { texto: "10", tam: 28, linea: "M26 60L40 54L54 60" },
+  zorro_1: { d: "M20 17L33 27Q40 24 47 27L60 17L59 40Q58 48 48 54Q44 62 40 63Q36 62 32 54Q22 48 21 40ZM29 38Q34 44 37 42Q34 36 29 38ZM51 38Q46 44 43 42Q46 36 51 38Z", hueco: true },
+  almacen_5: { d: "M22 32H58L61 62H19Z", linea: "M31 36V27Q31 18 40 18Q49 18 49 27V36" },
+  album_18: { cartas: true },
+};
+function dibujarEmblema(s, add, oro, e) {
+  add(s, "circle", { cx: 40, cy: 40, r: 35, fill: "#6c1029", stroke: oro, "stroke-width": 4 });
+  add(s, "circle", { cx: 40, cy: 40, r: 29.5, fill: "none", stroke: "#dcb55c", "stroke-width": 1, "stroke-dasharray": "2 3" });
+  if (e.linea) add(s, "path", { d: e.linea, fill: "none", stroke: oro, "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round" });
+  if (e.d) add(s, "path", { d: e.d, fill: oro, "fill-rule": e.hueco ? "evenodd" : "nonzero" });
+  if (e.texto) {
+    const t = svg("text", { x: 40, y: 40 + e.tam * 0.36, "text-anchor": "middle", style: "font:800 " + e.tam + "px var(--serif);fill:#f5dfa3" });
+    t.textContent = e.texto;
+    s.appendChild(t);
+  }
+  if (e.icono) {
+    const i = iconoArticulo(e.icono);
+    Object.entries({ x: 14, y: 13, width: 52, height: 52 }).forEach(([k, v]) => i.setAttribute(k, v));
+    i.setAttribute("class", "");
+    s.appendChild(i);
+  }
+  if (e.cartas) {
+    [[-16, "#2f6b4f"], [0, "#c4203b"], [16, "#d9a441"]].forEach(([g, color], n) => {
+      const c = svg("g", { transform: "rotate(" + g + " 40 66)" });
+      add(c, "rect", { x: 30, y: 20, width: 20, height: 33, rx: 2.5, fill: "#fffaf0", stroke: "#1d0f14", "stroke-width": 2 });
+      add(c, "circle", { cx: 40, cy: 31, r: 5.5, fill: color });
+      add(c, "path", { d: "M32 51V44Q40 38 48 44V51Z", fill: n === 1 ? "#1d0f14" : color });
+      s.appendChild(c);
+    });
+  }
+}
 
 function iconoLogro(id) {
   const s = svg("svg", { viewBox: "0 0 80 80", class: "icono-logro", "aria-hidden": "true" });
@@ -1832,7 +1642,8 @@ function iconoLogro(id) {
   const add = (padre, etiqueta, atributos) => padre.appendChild(svg(etiqueta, atributos));
   const oro = degradado("#f8e4a8", "#b08a30");
 
-  if (id === "ganar_30k") {                     // una pila de monedas de oro
+  if (EMBLEMAS[id]) dibujarEmblema(s, add, oro, EMBLEMAS[id]);
+  else if (id === "ganar_30k") {                     // una pila de monedas de oro
     [56, 43, 30].forEach((cy) => {
       add(s, "ellipse", { cx: 40, cy: cy + 8, rx: 24, ry: 8, fill: "#8a6a1c" });
       add(s, "rect", { x: 16, y: cy, width: 48, height: 8, fill: "#8a6a1c" });
@@ -2157,7 +1968,7 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v14 · mesa de apuestas y misiones";
+const VERSION_FRONTEND = "v15 · almacén y más logros";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();

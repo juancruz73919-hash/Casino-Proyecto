@@ -105,6 +105,10 @@ public class GachaService implements Guardable {
         albumes.put(jugadorId, a);
     }
 
+    public synchronized long cartasDistintas() {
+        return album(jugadorId).cantidades.size();
+    }
+
     public List<CartaGacha> catalogo() {
         return CATALOGO;
     }

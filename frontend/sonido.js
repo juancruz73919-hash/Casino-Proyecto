@@ -139,6 +139,17 @@ const Sonido = (() => {
     latido(c, o, t) {
       [0, 0.2, 0.85, 1.05].forEach((x) => tono(c, o, t + x, { f: 70, f2: 42, dur: 0.16, vol: 0.4 }));
     },
+    // la campanilla de la puerta del almacén
+    puerta(c, o, t) {
+      [0, 0.16, 0.34].forEach((x, i) => tono(c, o, t + x, { f: i % 2 ? 1976 : 2349, tipo: "triangle", dur: 0.55, vol: 0.12 }));
+    },
+    // caja registradora: golpe, campana y monedas
+    registradora(c, o, t) {
+      golpe(c, o, t, { tipo: "lowpass", f: 900, dur: 0.07, vol: 0.4 });
+      golpe(c, o, t + 0.11, { tipo: "lowpass", f: 600, dur: 0.1, vol: 0.45 });
+      [2093, 2637, 3136].forEach((f) => tono(c, o, t + 0.2, { f, tipo: "triangle", dur: 0.9, vol: 0.09 }));
+      for (let i = 0; i < 5; i++) tono(c, o, t + 0.32 + i * 0.06, { f: 3200 + (i % 3) * 420, tipo: "triangle", dur: 0.08, vol: 0.07 });
+    },
     // un cofre que se abre
     cofre(c, o, t) {
       golpe(c, o, t, { tipo: "lowpass", f: 700, dur: 0.14, vol: 0.4 });

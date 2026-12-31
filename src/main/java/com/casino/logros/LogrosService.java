@@ -13,39 +13,70 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongSupplier;
 
 /**
- * Sistema de logros. Escucha cada ronda que termina (es un ObservadorRondas), actualiza los
+ * Sistema de logros. Lo que no sale de las rondas (nivel, compras, cartas...) lo pregunta a las
+ * fuentes que recibe al crearse. Escucha cada ronda que termina (es un ObservadorRondas), actualiza los
  * contadores del jugador y desbloquea los logros cuyo objetivo ya se alcanzó. Un logro
  * desbloqueado se queda desbloqueado para siempre.
  *
- * Para añadir un logro basta una línea en CATALOGO (y su icono en iconoLogro de app.js).
+ * Para añadir un logro basta una línea en CATALOGO (y su dibujo en iconoLogro de app.js).
  * Se guarda en la partida.
  */
 public class LogrosService implements ObservadorRondas, Guardable {
 
     public static final String GANADO = "ganado";
     private static final String PREFIJO_VICTORIAS = "victorias:";
+    private static final String PREFIJO_MULTIPLO = "multiplo:";
 
     private static final List<Logro> CATALOGO = List.of(
+            // primeros pasos
+            new Logro("primera", "Primera victoria", "Gana una partida en cualquier mesa.", "victorias", 1, "victorias"),
+            new Logro("dados_3", "Gana 3 veces en los dados",
+                    "Vence a la casa en tres partidas de dados.", PREFIJO_VICTORIAS + "dados", 3, "victorias"),
+            new Logro("mesas_8", "Vuelta al casino", "Juega al menos una vez en las ocho mesas.", "mesas", 8, "mesas"),
+            new Logro("partidas_100", "Cliente de la casa", "Juega 100 partidas.", "partidas", 100, "partidas"),
+            // dinero
             new Logro("ganar_30k", "Gana 30.000 chelines",
                     "Suma 30.000 chelines de ganancias entre todas tus partidas.", GANADO, 30_000, "chelines"),
             new Logro("ganar_50k", "Gana 50.000 chelines",
                     "Suma 50.000 chelines de ganancias entre todas tus partidas.", GANADO, 50_000, "chelines"),
-            new Logro("dados_3", "Gana 3 veces en los dados",
-                    "Vence a la casa en tres partidas de dados.", PREFIJO_VICTORIAS + "dados", 3, "victorias"));
+            new Logro("ganar_250k", "Magnate", "Suma 250.000 chelines de ganancias entre todas tus partidas.", GANADO, 250_000, "chelines"),
+            new Logro("golpe_10k", "Golpe maestro", "Gana 10.000 chelines o más en una sola partida.", "mejor", 10_000, "chelines"),
+            new Logro("remontada", "Ave fénix", "Usa un cartón de rescate y vuelve a tener 5.000 chelines.", "remontadas", 1, "remontadas"),
+            // las mesas
+            new Logro("blackjack_10", "Mente fría", "Gana 10 manos de blackjack.", PREFIJO_VICTORIAS + "blackjack", 10, "victorias"),
+            new Logro("carreras_5", "Ojo de jinete", "Acierta el caballo ganador 5 veces.", PREFIJO_VICTORIAS + "carreras", 5, "victorias"),
+            new Logro("cohete_x10", "Hasta la luna", "Cobra el cohete en ×10 o más.", PREFIJO_MULTIPLO + "crash", 10, "veces tu apuesta"),
+            new Logro("slots_x15", "Repique de campanas", "Saca un premio de ×15 o más en la tragamonedas.", PREFIJO_MULTIPLO + "tragamonedas", 15, "veces tu apuesta"),
+            new Logro("racha_5", "En llamas", "Gana 5 partidas seguidas.", "racha", 5, "seguidas"),
+            // la casa
+            new Logro("nivel_10", "Alto rango", "Llega al nivel 10.", "nivel", 10, "niveles"),
+            new Logro("zorro_1", "Más listo que el zorro", "Vence al zorro de la casa en su reto.", "jefes", 1, "zorros"),
+            new Logro("almacen_5", "Cliente del almacén", "Compra 5 artículos en la tienda.", "compras", 5, "artículos"),
+            new Logro("album_18", "Baraja completa", "Reúne las 18 cartas del gacha hanafuda.", "cartas", 18, "cartas"));
 
     /** Un logro con el progreso de un jugador. */
     public record Estado(Logro logro, long progreso, boolean desbloqueado, Instant cuando) {}
 
     private static final class Contadores {
         long ganado;                                         // suma de las ganancias de las rondas ganadas
+        long partidas;
+        long mejor;                                          // la mayor ganancia de una sola ronda
+        final Set<String> mesas = new HashSet<>();           // juegos probados
         final Map<String, Long> victorias = new HashMap<>(); // juego -> partidas ganadas
+        final Map<String, Long> multiplos = new HashMap<>(); // juego -> mayor premio en veces lo apostado
         final Set<String> desbloqueados = new HashSet<>();
         final Map<String, Instant> cuando = new HashMap<>();
     }
 
     private final Map<String, Contadores> porJugador = new HashMap<>();
+    private final Map<String, LongSupplier> fuentes;
+
+    public LogrosService(Map<String, LongSupplier> fuentes) {
+        this.fuentes = Map.copyOf(fuentes);
+    }
 
     public List<Logro> catalogo() {
         return CATALOGO;
@@ -59,19 +90,28 @@ public class LogrosService implements ObservadorRondas, Guardable {
         if (ganancia > 0) c.ganado += ganancia;                       // solo cuenta lo que ganas de más
         if (e.resultado() == ResultadoJuego.Tipo.GANA) c.victorias.merge(e.juegoId(), 1L, Long::sum);
 
+        c.partidas++;
+        c.mesas.add(e.juegoId());
+        c.mejor = Math.max(c.mejor, ganancia);
+        if (e.apostado() > 0) c.multiplos.merge(e.juegoId(), e.pagado() / e.apostado(), Math::max);
+        revisar(c, e.momento());
+    }
+
+    private void revisar(Contadores c, Instant momento) {
         for (Logro l : CATALOGO) {
             if (!c.desbloqueados.contains(l.id()) && valor(c, l.metrica()) >= l.objetivo()) {
                 c.desbloqueados.add(l.id());
-                c.cuando.put(l.id(), e.momento());
+                c.cuando.put(l.id(), momento);
             }
         }
     }
 
     public synchronized List<Estado> estados(String jugadorId) {
-        Contadores c = porJugador.get(jugadorId);
+        Contadores c = porJugador.computeIfAbsent(jugadorId, (id) -> new Contadores());
+        revisar(c, Instant.now());                           // comprar o subir de nivel no pasa por una ronda
         return CATALOGO.stream().map((l) -> {
-            long progreso = c == null ? 0 : valor(c, l.metrica());
-            boolean hecho = c != null && c.desbloqueados.contains(l.id());
+            long progreso = valor(c, l.metrica());
+            boolean hecho = c.desbloqueados.contains(l.id());
             return new Estado(l, progreso, hecho, hecho ? c.cuando.get(l.id()) : null);
         }).toList();
     }
@@ -85,7 +125,8 @@ public class LogrosService implements ObservadorRondas, Guardable {
         porJugador.forEach((id, c) -> {
             Map<String, Object> hechos = new LinkedHashMap<>();
             for (String l : c.desbloqueados) hechos.put(l, String.valueOf(c.cuando.get(l)));
-            d.put(id, Map.of("ganado", c.ganado, "victorias", c.victorias, "hechos", hechos));
+            d.put(id, Map.of("ganado", c.ganado, "partidas", c.partidas, "mejor", c.mejor, "mesas", List.copyOf(c.mesas),
+                    "victorias", c.victorias, "multiplos", c.multiplos, "hechos", hechos));
         });
         return d;
     }
@@ -99,6 +140,13 @@ public class LogrosService implements ObservadorRondas, Guardable {
             c.ganado = Datos.largo(m, "ganado", 0);
             Map<String, Object> victorias = Datos.mapa(m.get("victorias"));
             for (String juego : victorias.keySet()) c.victorias.put(juego, Datos.largo(victorias, juego, 0));
+            Map<String, Object> multiplos = Datos.mapa(m.get("multiplos"));
+            for (String juego : multiplos.keySet()) c.multiplos.put(juego, Datos.largo(multiplos, juego, 0));
+            c.mejor = Datos.largo(m, "mejor", 0);
+            // Las partidas de versiones anteriores no contaban esto: al menos valen las mesas donde ya ganó
+            c.partidas = Datos.largo(m, "partidas", c.victorias.values().stream().mapToLong(Long::longValue).sum());
+            c.mesas.addAll(c.victorias.keySet());
+            c.mesas.addAll(Datos.textos(m, "mesas"));
             Map<String, Object> hechos = Datos.mapa(m.get("hechos"));
             for (String l : hechos.keySet()) {
                 c.desbloqueados.add(l);
@@ -108,8 +156,18 @@ public class LogrosService implements ObservadorRondas, Guardable {
         });
     }
 
-    private static long valor(Contadores c, String metrica) {
-        if (metrica.equals(GANADO)) return c.ganado;
+    private long valor(Contadores c, String metrica) {
+        LongSupplier fuente = fuentes.get(metrica);
+        if (fuente != null) return fuente.getAsLong();
+        switch (metrica) {
+            case GANADO: return c.ganado;
+            case "partidas": return c.partidas;
+            case "mejor": return c.mejor;
+            case "mesas": return c.mesas.size();
+            case "victorias": return c.victorias.values().stream().mapToLong(Long::longValue).sum();
+            default: break;
+        }
+        if (metrica.startsWith(PREFIJO_MULTIPLO)) return c.multiplos.getOrDefault(metrica.substring(PREFIJO_MULTIPLO.length()), 0L);
         if (metrica.startsWith(PREFIJO_VICTORIAS)) {
             return c.victorias.getOrDefault(metrica.substring(PREFIJO_VICTORIAS.length()), 0L);
         }

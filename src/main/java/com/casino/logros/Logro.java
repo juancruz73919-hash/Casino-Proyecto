@@ -3,8 +3,10 @@ package com.casino.logros;
 /**
  * Un logro: algo que se consigue al cumplir una condición.
  *
- * @param metrica  qué se mide: "ganado" (suma de lo que ganas en todas las partidas)
- *                 o "victorias:<juego>" (partidas ganadas en un juego, ej. "victorias:dados")
+ * @param metrica  qué se mide: "ganado" (suma de lo que ganas en todas las partidas),
+ *                 "partidas", "mesas" (juegos distintos), "mejor" (mayor ganancia de una vez),
+ *                 "victorias" o "victorias:<juego>", "multiplo:<juego>" (mayor premio en veces lo
+ *                 apostado) o el nombre de una fuente externa (nivel, racha, cartas...)
  * @param objetivo el valor de la métrica que hay que alcanzar
  * @param unidad   cómo se muestra el progreso ("chelines", "victorias"...)
  */

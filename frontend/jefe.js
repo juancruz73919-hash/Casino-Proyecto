@@ -86,6 +86,7 @@ const Jefe = (() => {
       }
       await Recompensas.refrescar();
       Recompensas.mostrarSaldo();
+      revisarLogros(true);
     }
 
     Object.keys(SENAS).forEach((id) => {

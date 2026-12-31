@@ -151,7 +151,6 @@ form.apuesta {
 .lleva-cohete_rojo .nave-cuerpo { fill: #ff4058; }
 .lleva-cohete_rojo .nave-aleta { fill: #ffd98a; }
 .lleva-cohete_rojo .cohete-curva { stroke: #ff7a8c; }
-body:not(.lleva-cohete_rojo) .arte-crash .icono-articulo { filter: saturate(.12) brightness(1.7); }   /* sin comprarlo, el cohete es blanco */
 
 /* ================= Misiones ================= */
 .ms-boton.listo { background: linear-gradient(#ffd9e2, #f0a0b4); box-shadow: 0 2px 0 #a34d66; }

@@ -240,6 +240,7 @@ async function revelarTirada(r, veces) {
   saltar.remove();
   try { gachaUI.datos = await api("/api/gacha"); } catch (e) { /* el álbum se actualizará en la próxima visita */ }
   ponerSaldo(r.saldo);
+  revisarLogros(true);
   refrescarGacha();
   refrescarCartel();
   const nuevas = r.cartas.filter((c) => c.nueva).length;

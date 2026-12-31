@@ -7,6 +7,7 @@ import com.casino.gacha.GachaService;
 import com.casino.guardado.Datos;
 import com.casino.guardado.Guardable;
 import com.casino.modelo.Billetera;
+import com.casino.tienda.TiendaService;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -16,6 +17,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 /**
  * Todo lo que da ganas de seguir jugando: niveles, racha caliente, cofre por rondas, bote acumulado,
@@ -32,8 +35,10 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     public static final long BONO_RACHA_MAXIMO = 2_000;
     public static final int DOBLES_MAXIMOS = 5;
     public static final long DOBLE_TOPE = 100_000;
-    public static final long RESCATE_LIMITE = 100;
-    public static final Duration RESCATE_ESPERA = Duration.ofMinutes(5);
+    public static final long RESCATE_LIMITE = 500;
+    /** Volver a tener esto después de un cartón de rescate cuenta como remontada (para los logros). */
+    public static final long REMONTADA = 5_000;
+    public static final int RONDAS_POR_COFRE_CON_LLAVE = 8;
 
     public static final int FIEBRE_POR_RONDA = 8;                 // % de la barra
     public static final int FIEBRE_EXTRA_POR_GANAR = 4;
@@ -67,7 +72,10 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     private int dobleVueltas;
     private LocalDate ultimaRuleta;
     private int diasSeguidos;
-    private Instant ultimoRescate;
+    private boolean enRemontada;     // usó un cartón de rescate y todavía no se ha recuperado
+    private int remontadas;
+    private LongSupplier enJuego = () -> 0;                  // lo apostado en rondas sin terminar
+    private Predicate<String> amuletos = (id) -> false;      // qué amuletos de la tienda lleva puestos
     private int fiebreCarga;         // 0 a 100
     private Instant fiebreHasta;     // null = sin fiebre
     private long fiebreDado;         // regalado en la fiebre actual
@@ -121,13 +129,14 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         }
 
         if (!fiebreActiva() && fiebreCarga < 100) {
-            fiebreCarga = Math.min(100, fiebreCarga + FIEBRE_POR_RONDA + (ganancia > 0 ? FIEBRE_EXTRA_POR_GANAR : 0));
+            fiebreCarga = Math.min(100, fiebreCarga + conAmuleto(TiendaService.AMULETO_FAROL, 50,
+                    FIEBRE_POR_RONDA + (ganancia > 0 ? FIEBRE_EXTRA_POR_GANAR : 0)));
             if (fiebreCarga == 100) novedades.add(novedad("fiebreLista"));
         }
         if (jefeEspera > 0) jefeEspera--;
 
         rondasCofre++;
-        if (rondasCofre >= RONDAS_POR_COFRE) {
+        if (rondasCofre >= rondasPorCofre()) {
             rondasCofre = 0;
             cofres++;
             novedades.add(novedad("cofre", "cofres", cofres));
@@ -140,7 +149,13 @@ public class RecompensasService implements ObservadorRondas, Guardable {
             bote = BOTE_INICIAL;
         }
 
-        sumarExperiencia(Niveles.XP_POR_RONDA + (ganancia > 0 ? Niveles.XP_EXTRA_POR_GANAR : 0));
+        sumarExperiencia(conAmuleto(TiendaService.AMULETO_GATO, 25,
+                (int) (Niveles.XP_POR_RONDA + (ganancia > 0 ? Niveles.XP_EXTRA_POR_GANAR : 0))));
+
+        if (enRemontada && billetera.getSaldo() >= REMONTADA) {
+            enRemontada = false;
+            remontadas++;
+        }
     }
 
     private void sumarExperiencia(long puntos) {
@@ -168,7 +183,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         Map<String, Object> d = mapa("saldo", billetera.getSaldo(), "nivel", nivel, "titulo", Niveles.titulo(nivel),
                 "xp", xp, "xpSiguiente", Niveles.xpParaSubir(nivel), "apuestaMaxima", apuestaMaxima(),
                 "racha", racha, "mejorRacha", mejorRacha, "bonoRacha", porcentajeRacha(racha),
-                "cofres", cofres, "rondasCofre", rondasCofre, "rondasPorCofre", RONDAS_POR_COFRE, "bote", bote);
+                "cofres", cofres, "rondasCofre", rondasCofre, "rondasPorCofre", rondasPorCofre(), "bote", bote);
         d.put("limites", Niveles.limites());
         d.put("doble", dobleMonto > 0 ? mapa("monto", dobleMonto, "vueltas", dobleVueltas, "maximo", DOBLES_MAXIMOS) : null);
 
@@ -182,7 +197,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         d.put("fiebre", mapa("carga", fiebreCarga, "milisegundos", fiebreRestante(), "duracion", FIEBRE_DURACION.toMillis(),
                 "tope", FIEBRE_TOPE_POR_NIVEL * nivel, "dado", fiebreDado));
         d.put("jefe", estadoJefe());
-        d.put("rescate", mapa("disponible", puedeRescatar(), "segundos", segundosParaRescate(), "limite", RESCATE_LIMITE));
+        d.put("rescate", mapa("disponible", puedeRescatar(), "limite", RESCATE_LIMITE));
         return d;
     }
 
@@ -301,7 +316,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     public synchronized Map<String, Object> exportar() {
         return mapa("nivel", nivel, "xp", xp, "racha", racha, "mejorRacha", mejorRacha, "rondasCofre", rondasCofre,
                 "cofres", cofres, "bote", bote, "ultimaRuleta", ultimaRuleta == null ? "" : ultimaRuleta.toString(),
-                "diasSeguidos", diasSeguidos, "ultimoRescate", ultimoRescate == null ? "" : ultimoRescate.toString(),
+                "diasSeguidos", diasSeguidos, "enRemontada", enRemontada ? 1 : 0, "remontadas", remontadas,
                 "fiebreCarga", fiebreCarga, "fiebreHasta", fiebreActiva() ? fiebreHasta.toString() : "", "fiebreDado", fiebreDado,
                 "jefesVencidos", jefesVencidos, "jefeEspera", jefeEspera, "mascara", mascara,
                 "duelo", duelo == null ? null : mapa("mios", duelo.mios, "suyos", duelo.suyos, "pista", duelo.pista));
@@ -318,7 +333,8 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         bote = Math.max(BOTE_INICIAL, Datos.largo(d, "bote", BOTE_INICIAL));
         ultimaRuleta = Datos.fecha(d, "ultimaRuleta");
         diasSeguidos = Datos.entero(d, "diasSeguidos", 0);
-        ultimoRescate = Datos.instante(d, "ultimoRescate");
+        enRemontada = Datos.entero(d, "enRemontada", 0) == 1;
+        remontadas = Datos.entero(d, "remontadas", 0);
         fiebreCarga = Math.min(100, Datos.entero(d, "fiebreCarga", 0));
         fiebreHasta = Datos.instante(d, "fiebreHasta");
         fiebreDado = Datos.largo(d, "fiebreDado", 0);
@@ -382,27 +398,41 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     }
 
     /* ---------- raspa de rescate ---------- */
-    private long segundosParaRescate() {
-        if (ultimoRescate == null) return 0;
-        long faltan = Duration.between(reloj.instant(), ultimoRescate.plus(RESCATE_ESPERA)).toMillis();
-        return faltan <= 0 ? 0 : (faltan + 999) / 1000;
-    }
-
+    /** Lo apostado en una ronda abierta cuenta como tuyo: no vale vaciar el saldo apostando para pedir cartones. */
     private boolean puedeRescatar() {
-        return billetera.getSaldo() < RESCATE_LIMITE && segundosParaRescate() == 0;
+        return billetera.getSaldo() + enJuego.getAsLong() < RESCATE_LIMITE;
     }
 
+    /** Las veces que haga falta, sin esperas, mientras te queden menos de RESCATE_LIMITE chelines. */
     public synchronized Map<String, Object> rescatar() {
-        if (billetera.getSaldo() >= RESCATE_LIMITE) {
-            throw new IllegalStateException("El cartón de rescate es para cuando tienes menos de " + RESCATE_LIMITE + " chelines.");
+        if (!puedeRescatar()) {
+            throw new IllegalStateException("El cartón gratis es para cuando te quedan menos de " + RESCATE_LIMITE + " chelines.");
         }
-        if (segundosParaRescate() > 0) throw new IllegalStateException("El cartón de rescate aún se está recargando.");
         int suerte = azar.siguienteEntero(100);
-        long monto = suerte < 55 ? 100 : suerte < 85 ? 200 : suerte < 98 ? 300 : 2_000;
+        long monto = suerte < 50 ? 200 : suerte < 83 ? 300 : suerte < 98 ? 500 : 2_000;
         billetera.depositar(monto);
-        ultimoRescate = reloj.instant();
+        enRemontada = true;
         return mapa("monto", monto);
     }
+
+    /* ---------- amuletos y datos para los logros ---------- */
+    public void conectar(LongSupplier enJuego, Predicate<String> amuletos) {
+        this.enJuego = enJuego;
+        this.amuletos = amuletos;
+    }
+
+    private int conAmuleto(String id, int porcentaje, int base) {
+        return amuletos.test(id) ? base + base * porcentaje / 100 : base;
+    }
+
+    private int rondasPorCofre() {
+        return amuletos.test(TiendaService.AMULETO_LLAVE) ? RONDAS_POR_COFRE_CON_LLAVE : RONDAS_POR_COFRE;
+    }
+
+    public synchronized long nivel() { return nivel; }
+    public synchronized long mejorRacha() { return mejorRacha; }
+    public synchronized long jefesVencidos() { return jefesVencidos; }
+    public synchronized long remontadas() { return remontadas; }
 
     /* ---------- utilidades ---------- */
     private static int porcentajeRacha(int racha) {

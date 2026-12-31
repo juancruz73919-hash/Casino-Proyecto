@@ -40,7 +40,8 @@ body.rc-ardiendo .fieltro { box-shadow: 0 0 0 2px #ff8a2e, 0 0 38px rgba(255, 10
 .rc-bote-cifra { font: 800 1.7rem var(--serif); color: var(--oro); }
 .rc-extras { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .rc-rescate { background: linear-gradient(#8ff0b4, #35b36d); box-shadow: 0 2px 0 #1c6b40; }
-.rc-rescate:disabled, .rc-diaria:disabled { cursor: default; }
+.rc-listo { margin: 0; font-weight: 700; color: var(--oro-claro); }
+.rc-diaria:disabled { cursor: default; }
 
 /* ventanas */
 .rc-velo { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(10, 4, 16, .78); }

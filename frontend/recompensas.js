@@ -11,7 +11,7 @@ const Recompensas = (() => {
     { id: "tema-medianoche", nombre: "Medianoche", nivel: 5 },
     { id: "tema-oro", nombre: "Oro", nivel: 8 },
   ];
-  let datos = null, limiteCasino = Infinity, recibido = 0, reloj = null, cola = [], mostrando = false, turnoDoble = 0, finFiebre = 0, relojFiebre = null;
+  let datos = null, limiteCasino = Infinity, recibido = 0, cola = [], mostrando = false, turnoDoble = 0, finFiebre = 0, relojFiebre = null;
 
   const num = (n) => n.toLocaleString("es", MILES);
   const chel = (n) => num(n) + " " + unidad(n);
@@ -109,7 +109,7 @@ const Recompensas = (() => {
     const reto = Jefe.boton(datos.jefe);
     if (reto) extras.appendChild(reto);
     extras.appendChild(Misiones.boton());
-    if (datos.saldo < datos.rescate.limite) extras.appendChild(botonRescate());
+    if (datos.rescate.disponible) extras.appendChild(botonRescate());
     hud.appendChild(extras);
     document.body.classList.toggle("rc-ardiendo", datos.racha >= 3);
     try { Sonido.intensidad(enFiebre() ? 3 : datos.racha >= 5 ? 2 : datos.racha >= 3 ? 1 : 0); } catch (e) { /* sin audio */ }
@@ -156,22 +156,7 @@ const Recompensas = (() => {
     } catch (e) { mostrarError(e.message); refrescar(); }
   }
 
-  function segundosRescate() {
-    return Math.max(0, datos.rescate.segundos - Math.floor((Date.now() - recibido) / 1000));
-  }
-
-  function botonRescate() {
-    const b = boton("rc-rescate", "", abrirRescate);
-    const pintar = () => {
-      const s = datos ? segundosRescate() : 0;
-      b.disabled = s > 0;
-      b.textContent = s > 0 ? "Cartón gratis en " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : "Cartón de rescate gratis";
-    };
-    pintar();
-    b.dataset.cuenta = "1";
-    b.pintar = pintar;
-    return b;
-  }
+  function botonRescate() { return boton("rc-rescate", "Cartón gratis: recupérate", abrirRescate); }
 
   function guardar(nuevo) {
     datos = nuevo;
@@ -197,7 +182,6 @@ const Recompensas = (() => {
     sesion.jugadorBase = jugador;
     limiteCasino = jugador.apuestaMaxima;
     await refrescar();
-    if (!reloj) reloj = setInterval(() => document.querySelectorAll("[data-cuenta]").forEach((b) => b.pintar()), 1000);
   }
 
   /* ---------- ventanas ---------- */
@@ -333,10 +317,9 @@ const Recompensas = (() => {
   /* ---------- raspa de rescate ---------- */
   function abrirRescate() {
     if (!datos) return;
-    if (datos.saldo >= datos.rescate.limite) return mostrarError("El cartón de rescate es para cuando tienes menos de " + datos.rescate.limite + " chelines.");
-    if (segundosRescate() > 0) return mostrarError("El cartón de rescate aún se está recargando.");
+    if (!datos.rescate.disponible) return mostrarError("El cartón gratis es para cuando te quedan menos de " + datos.rescate.limite + " chelines.");
     const c = ventana("Cartón de rescate", "centrada");
-    c.appendChild(el("p", null, "Siempre tiene premio. Ráscalo con el mouse o el dedo."));
+    c.appendChild(el("p", null, "Siempre tiene premio, y puedes rascar otro mientras te queden menos de " + datos.rescate.limite + " chelines."));
     const carton = el("div", "rc-carton");
     const premio = el("div", "rc-premio", "…");
     const lienzo = el("canvas", "rc-latex");
@@ -367,6 +350,10 @@ const Recompensas = (() => {
       sonar("ganar", { intensidad: r.monto >= 1000 ? 3 : 1 });
       await refrescar();
       ponerSaldo(datos.saldo);
+      revelador.remove();
+      if (!c.isConnected) return;
+      c.appendChild(datos.rescate.disponible ? boton("rc-otro", "Rascar otro", abrirRescate)
+        : el("p", "rc-listo", "¡Ya tienes " + chel(datos.saldo) + "! Vuelve a la mesa."));
     };
     const rascar = (ev) => {
       if (!abajo || hecho) return;
@@ -390,7 +377,7 @@ const Recompensas = (() => {
     lienzo.addEventListener("pointerdown", (ev) => { abajo = true; lienzo.setPointerCapture(ev.pointerId); rascar(ev); });
     lienzo.addEventListener("pointermove", rascar);
     lienzo.addEventListener("pointerup", () => { abajo = false; });
-    c.appendChild(boton("rc-revelar", "Revelar", () => { abajo = true; rascar({ clientX: -99, clientY: -99 }); abajo = false; revelar(); }));
+    const revelador = c.appendChild(boton("rc-revelar", "Revelar", () => { abajo = true; rascar({ clientX: -99, clientY: -99 }); abajo = false; revelar(); }));
   }
 
   /* ---------- doble o nada ---------- */
@@ -531,5 +518,5 @@ const Recompensas = (() => {
 
   return { boton, ventana, cerrarVentana, barra, anunciar, limites: () => (datos ? datos.limites : []),
            enFiebre, mostrarSaldo: () => datos && ponerSaldo(datos.saldo),
-           iniciar, refrescar, trasRonda, ocultarDoble, abrirRescate, botonRescate: () => (datos && datos.saldo < datos.rescate.limite ? botonRescate() : null) };
+           iniciar, refrescar, trasRonda, ocultarDoble, abrirRescate, botonRescate: () => (datos && datos.rescate.disponible ? botonRescate() : null) };
 })();

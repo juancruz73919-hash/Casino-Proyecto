@@ -50,10 +50,8 @@ public class Servidor {
 
         Jugador jugador = new Jugador(1, "Jugador", ROL_JUGADOR);
         RegistroJuegos registro = JuegosDisponibles.crear(new GeneradorReal());
-        // Cada ronda terminada se anuncia y los logros se actualizan solos
+        // Cada ronda terminada se anuncia a quien le interese: recompensas, misiones y logros
         EventosCasino eventos = new EventosCasino();
-        LogrosService logros = new LogrosService();
-        eventos.registrar(logros);
         ApuestaService servicio = new ApuestaService(registro, eventos);
 
         CanjeadorCodigos codigos = new CanjeadorCodigos(monto -> jugador.getBilletera().depositar(monto));
@@ -67,10 +65,20 @@ public class Servidor {
         RecompensasService recompensas = new RecompensasService(String.valueOf(jugador.getId()), jugador.getBilletera(),
                 gacha, new GeneradorReal(), Clock.systemDefaultZone());
         eventos.registrar(recompensas);
+        recompensas.conectar(servicio::apostadoEnJuego, id -> tienda.lleva(TiendaService.JUGADOR_UNICO, id));
         servicio.limitarApuesta(recompensas::apuestaMaxima);
         MisionesService misiones = new MisionesService(String.valueOf(jugador.getId()), monto -> jugador.getBilletera().depositar(monto),
                 recompensas::regalarCofre, new GeneradorReal(), Clock.systemDefaultZone());
         eventos.registrar(misiones);
+
+        LogrosService logros = new LogrosService(Map.of(
+                "nivel", recompensas::nivel,
+                "racha", recompensas::mejorRacha,
+                "jefes", recompensas::jefesVencidos,
+                "remontadas", recompensas::remontadas,
+                "compras", () -> tienda.cuantosTiene(TiendaService.JUGADOR_UNICO),
+                "cartas", gacha::cartasDistintas));
+        eventos.registrar(logros);
 
         // Tres ranuras de guardado, en la carpeta partidas/ junto a frontend/
         GuardadoService guardado = new GuardadoService(frontend.toAbsolutePath().normalize().resolveSibling("partidas"),

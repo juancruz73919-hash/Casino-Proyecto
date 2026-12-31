@@ -22,8 +22,7 @@ import java.util.function.LongSupplier;
  * Va en el paquete web para poder usar su convertidor de JSON (Json es privado del paquete).
  */
 class TiendaHandler implements HttpHandler {
-    /** Mientras no haya cuentas, todo el casino tiene un único jugador. */
-    private static final String JUGADOR_UNICO = "jugador-unico";
+    private static final String JUGADOR_UNICO = TiendaService.JUGADOR_UNICO;
     private static final int MAX_CUERPO = 4096;
 
     private final TiendaService tienda;
