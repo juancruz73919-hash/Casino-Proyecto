@@ -235,6 +235,25 @@ const Sonido = (() => {
       tono(c, o, t, { f: 523.25, tipo: "triangle", dur: 0.35, vol: 0.12 });
       tono(c, o, t + 0.1, { f: 783.99, tipo: "triangle", dur: 0.5, vol: 0.12 });
     },
+    invocar(c, o, t) {                                    // gacha: la carta se carga de luz
+      [220, 293.66, 311.13, 440, 587.33, 622.25, 880].forEach((f, i) => tono(c, o, t + i * 0.19, { f, tipo: "triangle", dur: 0.7, vol: 0.1 + i * 0.02 }));
+      golpe(c, o, t, { tipo: "highpass", f: 900, f2: 7000, dur: 1.4, vol: 0.12 });
+    },
+    luz(c, o, t) {                                        // gacha: sale una de las cinco luces
+      tono(c, o, t, { f: 98, f2: 49, dur: 0.9, vol: 0.5 });
+      golpe(c, o, t, { tipo: "lowpass", f: 1800, f2: 200, dur: 0.5, vol: 0.4 });
+      [440, 587.33, 659.25, 880, 1174.66, 1318.5, 1760].forEach((f, i) => {
+        tono(c, o, t + 0.18 + i * 0.075, { f, tipo: "triangle", dur: 1.1, vol: 0.2 });
+        tono(c, o, t + 0.18 + i * 0.075, { f: f * 2, dur: 0.7, vol: 0.05 });
+      });
+    },
+    logro(c, o, t) {                                      // un logro desbloqueado: escalera de notas brillantes
+      [783.99, 987.77, 1174.66, 1567.98, 1975.53].forEach((f, i) => {
+        tono(c, o, t + i * 0.09, { f, tipo: "triangle", dur: 0.6, vol: 0.18 });
+        tono(c, o, t + i * 0.09, { f: f * 2, dur: 0.4, vol: 0.05 });
+      });
+      tono(c, o, t + 0.5, { f: 2637, dur: 0.9, vol: 0.07 });
+    },
     tic(c, o, t) {                                        // toque pequeño de interfaz
       golpe(c, o, t, { f: 3000, q: 2, dur: 0.02, vol: 0.12 });
       tono(c, o, t, { f: 2200, dur: 0.03, vol: 0.12 });
@@ -304,13 +323,13 @@ const Sonido = (() => {
   };
 
   /* ---------- música: acordes suaves y notas sueltas, sin repetirse igual ---------- */
-  const ACORDES = [
-    [261.63, 329.63, 392.0, 493.88],     // Do mayor 7
-    [220.0, 261.63, 329.63, 392.0],      // La menor 7
-    [174.61, 220.0, 261.63, 329.63],     // Fa mayor 7
-    [196.0, 246.94, 293.66, 392.0],      // Sol
+  const ACORDES = [                      // quintas abiertas, como un acompañamiento de koto
+    [220.0, 329.63, 440.0],
+    [146.83, 220.0, 293.66],
+    [174.61, 220.0, 349.23],
+    [164.81, 220.0, 329.63],
   ];
-  const ESCALA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];   // pentatónica: nunca suena mal
+  const ESCALA = [440.0, 466.16, 587.33, 659.25, 698.46, 880.0];   // escala japonesa «in»: la, si♭, re, mi, fa
   const DURACION_COMPAS = 3.6;
   const planMusica = { reloj: null, proximo: 0, compas: 0 };
 

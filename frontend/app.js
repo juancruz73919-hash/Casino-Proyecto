@@ -12,6 +12,7 @@ const $ = (id) => document.getElementById(id);
 // Moneda del casino. Para cambiarle el nombre, edita estas dos líneas.
 const MONEDA = "chelines";
 const MONEDA_SINGULAR = "chelín";
+const MILES = { useGrouping: "always" };          // 1.000 y no 1000
 function unidad(n) { return n === 1 ? MONEDA_SINGULAR : MONEDA; }
 
 // El sonido es un extra: si no hay audio (o sonido.js no cargó), el juego sigue igual.
@@ -21,9 +22,26 @@ function sonar(nombre, opciones) {
 function motor(accion, multiplicador) {         // el ruido continuo del cohete
   try { if (typeof Sonido !== "undefined") Sonido.motor[accion](multiplicador); } catch (e) { /* sin audio */ }
 }
-const sesion = { juego: null, jugador: null, rondaId: null, vistas: {}, alSalir: [],
+const sesion = { juego: null, jugador: null, rondaId: null, vistas: {}, alSalir: [], turno: 0,
                  apuesta: 0, fichas: {}, pilaPrevia: {}, temporizadorPila: null };   // vistas = lo ya dibujado (para animar solo lo nuevo)
-const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Animaciones. Por defecto se respeta lo que pide el sistema, pero el jugador manda: si elige algo
+// con el botón de movimiento, se recuerda. Con reducir = true las ruletas y cartas van directo al final.
+const sistemaReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let reducir = sistemaReduce;
+let movimientoElegido = false;
+try {
+  const guardado = localStorage.getItem("casino.movimiento");
+  if (guardado !== null) { movimientoElegido = true; reducir = guardado === "0"; }
+} catch (e) { /* sin almacenamiento */ }
+function aplicarMovimiento() { document.documentElement.classList.toggle("sin-movimiento", reducir); }
+function elegirMovimiento(activo) {
+  reducir = !activo;
+  movimientoElegido = true;
+  try { localStorage.setItem("casino.movimiento", activo ? "1" : "0"); } catch (e) { /* sin almacenamiento */ }
+  aplicarMovimiento();
+}
+aplicarMovimiento();
 let saldoAnterior = null;
 
 function el(etiqueta, clase, texto) {          // crea elementos sin usar innerHTML
@@ -53,7 +71,7 @@ function bloquear(si) { document.querySelectorAll("#mesa button, #mesa input").f
 
 function ponerSaldo(n) {
   const s = $("saldo");
-  s.textContent = n.toLocaleString("es");
+  s.textContent = n.toLocaleString("es", MILES);
   $("moneda").textContent = unidad(n);
   if (saldoAnterior !== null && n !== saldoAnterior) {
     s.classList.remove("sube", "baja");
@@ -69,6 +87,64 @@ async function ejecutar(peticion) {            // envuelve cada llamada: bloquea
   try { await dibujarRonda(await peticion()); }
   catch (e) { mostrarError(e.message); }
   finally { bloquear(false); }
+}
+
+/* ---------- Mensaje dorado de premio ---------- */
+let quitarPremio = null;
+
+// Aparece al ganar. nivel 1: premio normal, 2: desde ×5, 3: desde ×25. No tapa los clics: se puede seguir jugando.
+function mostrarPremio(pago, apostado) {
+  if (quitarPremio) quitarPremio();
+  const veces = apostado > 0 ? pago / apostado : 0;
+  const nivel = veces >= 25 ? 3 : veces >= 5 ? 2 : 1;
+  const capa = el("div", "recompensa nivel-" + nivel);
+  capa.setAttribute("role", "status");
+  capa.appendChild(el("div", "premio-rayos"));
+  const placa = el("div", "premio-placa");
+  if (nivel === 3) { const k = el("span", "premio-kanji", "大当り"); k.lang = "ja"; k.setAttribute("aria-hidden", "true"); placa.appendChild(k); }
+  placa.appendChild(el("span", "premio-titulo", ["¡Ganaste!", "¡Gran premio!", "¡Premio mayor!"][nivel - 1]));
+  const cifra = el("strong", "premio-cifra", "+" + pago.toLocaleString("es", MILES));
+  placa.appendChild(cifra);
+  const factor = veces.toLocaleString("es", { maximumFractionDigits: 2 });
+  placa.appendChild(el("span", "premio-detalle", unidad(pago) + (veces > 0 ? ", ×" + factor + " tu apuesta" : "")));
+  capa.appendChild(placa);
+  document.body.appendChild(capa);
+
+  const dur = [2600, 3600, 5200][nivel - 1];
+  if (!reducir) {
+    const inicio = performance.now(), subida = [600, 1100, 1900][nivel - 1];
+    const contar = (t) => {
+      const k = Math.min(1, Math.max(0, (t - inicio) / subida));
+      cifra.textContent = "+" + Math.round(pago * (1 - Math.pow(1 - k, 3))).toLocaleString("es", MILES);
+      if (k < 1 && capa.isConnected) requestAnimationFrame(contar);
+    };
+    requestAnimationFrame(contar);
+    lloverMonedas(capa, [14, 34, 80][nivel - 1], dur);
+  }
+  let reloj = 0;
+  const quitar = () => {
+    clearTimeout(reloj);
+    document.removeEventListener("pointerdown", quitar, true);
+    if (quitarPremio === quitar) quitarPremio = null;
+    capa.classList.add("fuera");
+    setTimeout(() => capa.remove(), 350);
+  };
+  quitarPremio = quitar;
+  reloj = setTimeout(quitar, dur);
+  setTimeout(() => { if (quitarPremio === quitar) document.addEventListener("pointerdown", quitar, true); }, 400);
+}
+
+function lloverMonedas(capa, cuantas, dur) {    // koban: las monedas ovaladas de oro del Japón antiguo
+  for (let i = 0; i < cuantas; i++) {
+    const m = el("i", "koban");
+    m.style.left = (Math.random() * 100).toFixed(1) + "%";
+    m.style.setProperty("--t", (0.6 + Math.random() * 0.7).toFixed(2));
+    capa.appendChild(m);
+    const g = Math.random() * 360, caida = 1300 + Math.random() * 1200;
+    m.animate([{ transform: "translateY(-12vh) rotate(" + g + "deg) rotateY(0deg) scale(var(--t))" },
+               { transform: "translateY(112vh) rotate(" + (g + 200) + "deg) rotateY(1080deg) scale(var(--t))" }],
+      { duration: caida, delay: Math.random() * Math.max(200, dur - 1900), easing: "cubic-bezier(.4, .1, .8, .8)", fill: "both" });
+  }
 }
 
 /* ---------- Manos, fichas y pila de apuesta ---------- */
@@ -144,7 +220,7 @@ function mostrarPila(monto, etiqueta, clase, animar) {
   sesion.pilaPrevia = nuevas;
   const placa = el("div", "pila-placa");
   placa.appendChild(el("span", "pila-etiqueta", etiqueta || "Tu apuesta"));
-  placa.appendChild(el("strong", null, monto > 0 ? monto.toLocaleString("es") + " " + unidad(monto) : "—"));
+  placa.appendChild(el("strong", null, monto > 0 ? monto.toLocaleString("es", MILES) + " " + unidad(monto) : "—"));
   pila.replaceChildren(fichas, placa);
 }
 
@@ -157,7 +233,7 @@ function refrescarApuesta(animar) {              // el monto sale de las fichas 
 function agregarFicha(valor) {
   clearTimeout(sesion.temporizadorPila);
   const max = sesion.jugador ? sesion.jugador.apuestaMaxima : Infinity;
-  if (valorApuesta() + valor > max) return mostrarError("La apuesta máxima es " + max.toLocaleString("es") + ".");
+  if (valorApuesta() + valor > max) return mostrarError("La apuesta máxima es " + max.toLocaleString("es", MILES) + ".");
   mostrarError("");
   gesto("apostar");
   sonar("ficha");
@@ -179,6 +255,7 @@ function quitarFicha(valor) {                   // tocar un montón de la mesa q
 function efectoFinalPila(res) {
   if (sesion.vistas.finalPila === sesion.rondaId) return;   // si se dibuja dos veces la misma ronda, solo suena una
   sesion.vistas.finalPila = sesion.rondaId;
+  setTimeout(() => revisarLogros(true), 1200);   // tras el sonido del premio: ¿se desbloqueó algo?
   clearTimeout(sesion.temporizadorPila);
   const pago = res.montoPago, apostado = sesion.apuesta || 0;
   const razon = apostado > 0 ? pago / apostado : 1;
@@ -186,7 +263,12 @@ function efectoFinalPila(res) {
     mostrarPila(pago, "Premio", "gana", "todo");
     if (!reducir && $("pila")) $("pila").classList.add("llegando");
     gestoCrupier("pagar");
-    sonar("ganar", { intensidad: razon >= 25 ? 3 : razon >= 5 ? 2 : 1 });
+    const turno = sesion.turno;
+    setTimeout(() => {                          // un respiro para que se vean las cartas antes del mensaje
+      if (turno !== sesion.turno) return;
+      mostrarPremio(pago, apostado);
+      sonar("ganar", { intensidad: razon >= 25 ? 3 : razon >= 5 ? 2 : 1 });
+    }, reducir ? 0 : 650);
     volarFichas(pago, () => { if ($("pila")) $("pila").classList.remove("llegando"); });
   } else if (pago === apostado && pago > 0) {
     mostrarPila(pago, "Devuelto", "empate", "todo");
@@ -284,18 +366,18 @@ function construirBase() {
 function crearBusto() {
   const s = svg("svg", { viewBox: "0 0 200 130", class: "crupier-busto", "aria-hidden": "true" });
   const add = (etiqueta, atributos) => s.appendChild(svg(etiqueta, atributos));
-  add("path", { d: "M18 130 L30 92 Q40 74 72 68 L128 68 Q160 74 170 92 L182 130 Z", class: "cr-chaleco" });
-  add("path", { d: "M84 68 L100 118 L116 68 Z", class: "cr-camisa" });
-  add("path", { d: "M84 68 L92 62 L100 74 Z M116 68 L108 62 L100 74 Z", class: "cr-camisa" });
-  [96, 106, 116].forEach((y) => add("circle", { cx: 100, cy: y, r: 2.3, class: "cr-oro" }));
-  add("path", { d: "M100 77 L82 68 L82 85 Z M100 77 L118 68 L118 85 Z", class: "cr-pajarita" });
-  add("circle", { cx: 100, cy: 77, r: 4, class: "cr-pajarita" });
-  add("rect", { x: 91, y: 52, width: 18, height: 18, rx: 4, class: "cr-cabeza" });
-  add("ellipse", { cx: 100, cy: 34, rx: 24, ry: 29, class: "cr-cabeza" });
-  add("path", { d: "M75 32 Q100 22 125 32 Q123 47 109 45 Q100 40 91 45 Q77 47 75 32 Z", class: "cr-antifaz" });
-  add("ellipse", { cx: 90, cy: 36, rx: 5, ry: 3.2, class: "cr-ojo" });
-  add("ellipse", { cx: 110, cy: 36, rx: 5, ry: 3.2, class: "cr-ojo" });
-  add("path", { d: "M76 28 Q78 6 100 5 Q122 6 124 28 Q112 14 100 14 Q88 14 76 28 Z", class: "cr-pelo" });
+  add("path", { d: "M18 130 L30 92 Q40 74 72 68 L128 68 Q160 74 170 92 L182 130 Z", class: "cr-kimono" });
+  add("path", { d: "M80 66 L112 130 H94 L70 72 Z", class: "cr-cuello" });
+  add("path", { d: "M120 66 L84 130 H66 L130 72 Z", class: "cr-cuello encima" });
+  [[46, 104], [154, 104]].forEach(([x, y]) => { for (let i = 0; i < 5; i++) add("ellipse", { cx: x, cy: y - 4.4, rx: 2.6, ry: 4, class: "cr-oro", transform: "rotate(" + i * 72 + " " + x + " " + y + ")" }); });
+  add("path", { d: "M70 40 Q66 4 100 2 Q134 4 130 40 L126 66 H74 Z", class: "cr-pelo" });
+  add("path", { d: "M74 30 L70 0 L92 14 Z M126 30 L130 0 L108 14 Z", class: "cr-mascara" });        // orejas
+  add("path", { d: "M76 22 L74 7 L86 15 Z M124 22 L126 7 L114 15 Z", class: "cr-rojo" });
+  add("path", { d: "M72 28 Q82 12 100 12 Q118 12 128 28 Q130 46 114 56 Q106 68 100 69 Q94 68 86 56 Q70 46 72 28 Z", class: "cr-mascara" });
+  add("path", { d: "M80 36 Q87 29 95 38 Q87 41 80 36 Z M120 36 Q113 29 105 38 Q113 41 120 36 Z", class: "cr-ojo" });
+  add("path", { d: "M78 31 Q87 25 96 34 M122 31 Q113 25 104 34 M100 15 V25 M95 18 V24 M105 18 V24", class: "cr-pincel" });
+  add("path", { d: "M75 45 L87 48 M77 50 L88 51 M125 45 L113 48 M123 50 L112 51", class: "cr-pincel" });
+  add("path", { d: "M97 60 Q100 57 103 60 Q100 65 97 60 Z", class: "cr-ojo" });
   return s;
 }
 
@@ -364,7 +446,11 @@ function volarFichas(monto, alLlegar) {
 /* ---------- Controles de sonido ---------- */
 function iconoSonido(tipo) {
   const s = svg("svg", { viewBox: "0 0 24 24", class: "icono-sonido", "aria-hidden": "true" });
-  if (tipo === "efectos") {
+  if (tipo === "movimiento") {                  // una rueda con estela
+    s.appendChild(svg("path", { d: "M20 12 A8 8 0 1 1 12 4", class: "ic-linea" }));
+    s.appendChild(svg("path", { d: "M12 4 L16 1.5 M12 4 L15.5 7.5", class: "ic-linea" }));
+    s.appendChild(svg("circle", { cx: 12, cy: 12, r: 2.6, class: "ic-relleno" }));
+  } else if (tipo === "efectos") {
     s.appendChild(svg("polygon", { points: "3,9 7,9 12,5 12,19 7,15 3,15", class: "ic-relleno" }));
     s.appendChild(svg("path", { d: "M15.5 9 Q18 12 15.5 15", class: "ic-linea" }));
     s.appendChild(svg("path", { d: "M18 6.5 Q22.5 12 18 17.5", class: "ic-linea" }));
@@ -380,7 +466,8 @@ function iconoSonido(tipo) {
 function actualizarControlesSonido() {
   const e = typeof Sonido !== "undefined" ? Sonido.estado() : { efectos: false, musica: false };
   [["efectos", "Efectos de sonido", e.efectos, "activados", "desactivados"],
-   ["musica", "Música", e.musica, "activada", "desactivada"]].forEach(([clase, nombre, activo, si, no]) => {
+   ["musica", "Música", e.musica, "activada", "desactivada"],
+   ["movimiento", "Animaciones", !reducir, "activadas", "desactivadas"]].forEach(([clase, nombre, activo, si, no]) => {
     document.querySelectorAll(".sonido-btn." + clase).forEach((b) => {
       b.setAttribute("aria-pressed", String(activo));
       b.title = nombre + ": " + (activo ? si : no);
@@ -391,14 +478,31 @@ function actualizarControlesSonido() {
 
 function crearControlesSonido() {
   const caja = el("div", "sonido-controles");
-  [["efectos", "alternarEfectos"], ["musica", "alternarMusica"]].forEach(([clase, metodo]) => {
+  [["efectos", "alternarEfectos"], ["musica", "alternarMusica"], ["movimiento", null]].forEach(([clase, metodo]) => {
     const b = el("button", "sonido-btn " + clase);
     b.type = "button";
     b.appendChild(iconoSonido(clase));
-    b.addEventListener("click", () => { Sonido[metodo](); actualizarControlesSonido(); });
+    b.addEventListener("click", () => {
+      if (metodo) Sonido[metodo]();
+      else { elegirMovimiento(reducir); quitarAvisoMovimiento(); }
+      actualizarControlesSonido();
+    });
     caja.appendChild(b);
   });
   return caja;
+}
+
+// Si el equipo pide menos animaciones y el jugador no ha elegido nada, se le ofrece activarlas aquí
+function quitarAvisoMovimiento() { const a = $("aviso-movimiento"); if (a) a.remove(); }
+function avisarMovimiento() {
+  if (!sistemaReduce || movimientoElegido || !$("portada")) return;
+  const a = el("p", "aviso-movimiento", "Tu equipo tiene las animaciones apagadas, así que las ruletas no giran.");
+  a.id = "aviso-movimiento";
+  const b = el("button", "secundario", "Activarlas en el casino");
+  b.type = "button";
+  b.addEventListener("click", () => { elegirMovimiento(true); actualizarControlesSonido(); quitarAvisoMovimiento(); });
+  a.appendChild(b);
+  $("portada").querySelector(".portada-centro").appendChild(a);
 }
 
 function construirControlesSonido() {           // uno en la barra y otro en la portada
@@ -464,6 +568,7 @@ function carta(c) {
     o.dataset.k = "oculta";
     o.setAttribute("role", "img");
     o.setAttribute("aria-label", "Carta oculta");
+    vestirDorso(o);
     return o;
   }
   const roja = c.palo === "CORAZONES" || c.palo === "DIAMANTES";
@@ -500,7 +605,7 @@ function arcoTexto(texto, id) {                 // texto curvo impreso en el fie
 function crearZapato() {                        // la caja de donde salen las cartas
   const z = el("div", "zapato");
   z.setAttribute("aria-hidden", "true");
-  for (let i = 0; i < 3; i++) { const c = el("i"); c.style.setProperty("--n", String(i)); z.appendChild(c); }
+  for (let i = 0; i < 3; i++) { const c = el("i"); c.style.setProperty("--n", String(i)); vestirDorso(c); z.appendChild(c); }
   return z;
 }
 
@@ -511,7 +616,7 @@ function renderBlackjack(e, cont) {
   const vj = e ? " · " + d.valorJugador : "";
   const mesa = el("div", "mesa-juego mesa-bj");
   mesa.appendChild(crearZapato());
-  mesa.appendChild(arcoTexto("BLACKJACK", "arco-bj"));
+  mesa.appendChild(arcoTexto("El crupier pide hasta 17", "arco-bj"));
   mesa.appendChild(fila("crupier", "Crupier" + vc, d.crupier.map(carta), HUECO_CARTA));
   mesa.appendChild(fila("jugador", "Tú" + vj, d.jugador.map(carta), HUECO_CARTA));
   cont.appendChild(mesa);
@@ -532,7 +637,6 @@ function dado(n) {
 function renderDados(e, cont) {
   const d = e ? e.datos : {};
   const mesa = el("div", "mesa-juego mesa-dados");
-  mesa.appendChild(el("div", "mesa-dados-titulo", "PISTA DE DADOS"));
   mesa.appendChild(fila("casa", "Casa" + (d.totalCasa !== undefined ? " · " + d.totalCasa : ""), (d.casa || []).map(dado), HUECO_DADO));
   mesa.appendChild(fila("jugador", "Tú" + (d.totalJugador !== undefined ? " · " + d.totalJugador : ""), (d.jugador || []).map(dado), HUECO_DADO));
   cont.appendChild(mesa);
@@ -583,20 +687,25 @@ function renderTragamonedas(e, cont) {
   // El resultado real ya lo decidió el servidor: esto es solo la animación (Math.random es solo visual).
   return new Promise((resolver) => {
     nodos.forEach((n, i) => {
-      n.classList.add("girando");
-      const giro = setInterval(() => {
-        ponerSimbolo(n, CLAVES_SLOT[Math.floor(Math.random() * CLAVES_SLOT.length)]);
-        if (i === 0) sonar("giro");
-      }, 70);
+      const total = 16 + i * 7;                 // cuántos símbolos pasan antes de parar
+      const tira = el("div", "tira");
+      for (let k = 0; k <= total; k++) {        // de arriba abajo: el final queda arriba y la tira baja
+        const s = el("span", "simbolo");
+        ponerSimbolo(s, k === 0 ? final[i] : CLAVES_SLOT[Math.floor(Math.random() * CLAVES_SLOT.length)]);
+        tira.appendChild(s);
+      }
+      n.replaceChildren(tira);
+      const dur = 1100 + i * 550;
+      tira.animate([{ transform: "translateY(-" + (100 * total / (total + 1)) + "%)", filter: "blur(2px)" }, { filter: "blur(1.5px)", offset: 0.6 }, { transform: "translateY(0)", filter: "blur(0)" }],
+        { duration: dur, easing: "cubic-bezier(.25, .55, .35, 1.02)" });
       setTimeout(() => {
-        clearInterval(giro);
-        n.classList.remove("girando");
         ponerSimbolo(n, final[i]);
         n.classList.add("para");
         sonar("parada");
-        if (i === nodos.length - 1) { cerrar(); resolver(); }
-      }, 900 + i * 450);
+        if (i === nodos.length - 1) { clearInterval(tictac); cerrar(); resolver(); }
+      }, dur);
     });
+    const tictac = setInterval(() => sonar("giro"), 90);
   });
 }
 
@@ -655,23 +764,44 @@ function leyendaRueda(casillas) {               // cuántas casillas hay de cada
   return ul;
 }
 
-// Gira la rueda hasta dejar la casilla `indice` arriba (donde apunta el puntero).
+// En reposo la rueda da vueltas muy despacio. El ángulo sale del reloj, así que al redibujar la mesa
+// la rueda sigue exactamente donde estaba.
+function anguloReposo() { return reducir ? 0 : (performance.now() / 1000 * 7) % 360; }
+
+function reposarRueda(rueda) {
+  const a = anguloReposo();
+  rueda.style.transform = "rotate(" + a + "deg)";
+  if (!reducir) rueda.animate([{ transform: "rotate(" + a + "deg)" }, { transform: "rotate(" + (a + 360) + "deg)" }], { duration: 360 / 7 * 1000, iterations: Infinity });
+}
+
+const GIRO_MS = 5600;
+
+// Gira la rueda hasta dejar la casilla `indice` en el ángulo `parada` (0 = arriba, donde está el puntero).
 // Devuelve una Promise que termina cuando la rueda frena, o null si no hay que animar.
-function animarRueda(rueda, indice, total, clave) {
+function animarRueda(rueda, indice, total, clave, parada = 0) {
   const paso = 360 / total;
   const azar = reducir ? 0 : (Math.random() - 0.5) * paso * 0.6;    // solo visual: cae en cualquier punto de la casilla
-  const destino = 360 * 5 - indice * paso + azar;                    // 5 vueltas y retrocede `indice` casillas
+  const inicio = anguloReposo();
+  const falta = (((parada - indice * paso - inicio) % 360) + 360) % 360;
+  const destino = inicio + 360 * 6 + falta + azar;
   const repetido = sesion.vistas[clave] === indice;
   sesion.vistas[clave] = indice;
-  if (repetido || reducir) {
-    rueda.style.transform = "rotate(" + destino + "deg)";
-    return null;
-  }
-  void rueda.offsetWidth;                       // fija el punto de partida para que la transición arranque
-  sonar("rueda", { dur: 4.2, ticks: 5 * total + indice });
-  rueda.style.transition = "transform 4.2s cubic-bezier(.12, .6, .12, 1)";
   rueda.style.transform = "rotate(" + destino + "deg)";
-  return new Promise((resolver) => setTimeout(resolver, 4400));
+  if (repetido || reducir) return null;
+  sonar("rueda", { dur: GIRO_MS / 1000, ticks: 6 * total });
+  rueda.animate([{ transform: "rotate(" + inicio + "deg)" }, { transform: "rotate(" + destino + "deg)" }],
+    { duration: GIRO_MS, easing: "cubic-bezier(.16, .6, .2, 1)" });
+  return new Promise((resolver) => setTimeout(resolver, GIRO_MS + 150));
+}
+
+// La bola de la ruleta europea: corre al revés que la rueda y cae hacia los números al frenar
+function animarBola(orbita, bola, parada) {
+  orbita.style.transform = "rotate(" + parada + "deg)";
+  bola.classList.add("dentro");
+  if (reducir) return;
+  orbita.animate([{ transform: "rotate(" + (parada + 360 * 9) + "deg)" }, { transform: "rotate(" + parada + "deg)" }],
+    { duration: GIRO_MS, easing: "cubic-bezier(.2, .55, .3, 1)" });
+  bola.animate([{ top: "0.5%", offset: 0 }, { top: "0.5%", offset: 0.58 }, { top: "15%", offset: 0.68 }, { top: "9%", offset: 0.75 }, { top: "15%", offset: 0.82 }, { top: "12.5%", offset: 0.87 }, { top: "15%", offset: 0.92 }, { top: "15%", offset: 1 }], { duration: GIRO_MS });
 }
 
 function renderRuleta(e, cont) {
@@ -682,7 +812,7 @@ function renderRuleta(e, cont) {
   caja.appendChild(el("div", "puntero"));
   cont.appendChild(caja);
   cont.appendChild(leyendaRueda(d.casillas));
-  if (d.casilla === undefined) return null;     // aún no se ha girado
+  if (d.casilla === undefined) { reposarRueda(rueda); return null; }   // aún no se ha girado
 
   return animarRueda(rueda, d.casilla, d.casillas.length, "ruleta");
 }
@@ -753,10 +883,13 @@ function renderRuletaEuropea(e, cont) {
   const rojos = new Set(d.rojos);
   const colorDe = (n) => (n === 0 ? "verde" : rojos.has(n) ? "rojo" : "negro");
 
-  const caja = el("div", "rueda");
+  const caja = el("div", "rueda europea");
   const rueda = crearRueda(d.orden.map((n) => ({ etiqueta: String(n), clase: colorDe(n) })), true);
-  caja.appendChild(rueda);
-  caja.appendChild(el("div", "puntero"));
+  const orbita = el("div", "bola-orbita");
+  const bola = el("i", "bola");
+  orbita.appendChild(bola);
+  const centro = el("div", "rueda-marcador");
+  caja.append(rueda, orbita, centro);
   cont.appendChild(caja);
 
   const resumen = el("p", "resumen-apuesta");
@@ -811,10 +944,16 @@ function renderRuletaEuropea(e, cont) {
     if (sesion.vistas.eleccion && !e.terminada) accionar(sesion.vistas.eleccion);
   });
   refrescar();
-  if (!e.terminada) return null;
+  if (!e.terminada) { orbita.hidden = true; reposarRueda(rueda); return null; }
 
-  const marcar = () => celdas["pleno_" + d.numero].classList.add("salio");
-  const espera = animarRueda(rueda, d.orden.indexOf(d.numero), d.orden.length, "ruletaEuropea");
+  const marcar = () => {
+    celdas["pleno_" + d.numero].classList.add("salio");
+    centro.textContent = String(d.numero);
+    centro.className = "rueda-marcador visible " + colorDe(d.numero);
+  };
+  if (sesion.vistas.paradaBola === undefined) sesion.vistas.paradaBola = Math.random() * 110 - 55;   // solo visual: dónde se detiene
+  const espera = animarRueda(rueda, d.orden.indexOf(d.numero), d.orden.length, "ruletaEuropea", sesion.vistas.paradaBola);
+  animarBola(orbita, bola, sesion.vistas.paradaBola);
   if (!espera) { marcar(); return null; }
   return espera.then(marcar);
 }
@@ -1074,7 +1213,7 @@ function mostradorRaspa() {
     b.type = "button";
     b.appendChild(arteBoleto(n));
     b.appendChild(el("span", "boleto-nombre", n.nombre));
-    b.appendChild(el("span", "boleto-precio", n.precio.toLocaleString("es") + " " + unidad(n.precio)));
+    b.appendChild(el("span", "boleto-precio", n.precio.toLocaleString("es", MILES) + " " + unidad(n.precio)));
     b.appendChild(el("span", "boleto-texto", "Premio máximo ×" + n.max));
     const fuera = !!j && (n.precio < j.apuestaMinima || n.precio > j.apuestaMaxima);
     if (fuera) {
@@ -1267,18 +1406,44 @@ function renderGenerico(e, cont) { cont.appendChild(el("pre", "texto-estado", e.
 
 const RENDERIZADORES = { blackjack: renderBlackjack, dados: renderDados, tragamonedas: renderTragamonedas, ruleta: renderRuleta, carreras: renderCarreras,
   ruleta_europea: renderRuletaEuropea, crash: renderCrash, raspa: renderRaspa };
-const ICONOS = { blackjack: "♠", dados: "⚄", tragamonedas: "7", ruleta: "◎", carreras: "♞\uFE0E",
-  ruleta_europea: "0", crash: "↗", raspa: "✦" };
 const DESCRIPCIONES = {
   blackjack: "Acércate a 21 sin pasarte y supera al crupier.",
   dados: "Dos dados contra la casa: gana el total más alto.",
-  tragamonedas: "Tres carretes y premios por cada combinación.",
+  tragamonedas: "Tres carretes y un premio por cada trío.",
   ruleta: "Gira la rueda: dobles, triples y también tropiezos.",
   carreras: "Elige el color de tu caballo y mira la carrera.",
   ruleta_europea: "La clásica de 37 casillas: números, colores, docenas y más.",
   crash: "El multiplicador sube… retira antes de que el cohete explote.",
-  raspa: "Cartones de papel, plata y oro: junta 3 figuras iguales y rasca tú mismo.",
+  raspa: "Raspa tú mismo y junta tres figuras iguales.",
 };
+
+// La ilustración de cada juego, hecha con sus propias piezas. Se usa en el lobby y en la mesa antes de apostar.
+const ORDEN_EUROPEA = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const ARTE = {
+  blackjack: () => [carta({ valor: "AS", palo: "PICAS" }), carta({ valor: "K", palo: "CORAZONES" })],
+  dados: () => [dado(5), dado(6)],
+  tragamonedas: () => ["CEREZA", "SIETE", "CAMPANA"].map((s) => { const c = el("div", "carrete"); ponerSimbolo(c, s); return c; }),
+  ruleta: () => [crearRueda(["×3", "−20%", "Igual", "−50%", "+25%", "−10%", "×2", "−100%", "Igual", "−10%", "+25%", "−20%"].map((t, i) =>
+    ({ etiqueta: t, clase: ["gana", "pierde", "neutra", "pierde", "gana", "pierde", "gana", "todo", "neutra", "pierde", "gana", "pierde"][i] })))],
+  ruleta_europea: () => [crearRueda(ORDEN_EUROPEA.map((n, i) => ({ etiqueta: String(n), clase: n === 0 ? "verde" : i % 2 ? "rojo" : "negro" })), true)],
+  carreras: () => ["morado", "verde", "azul", "rojo"].map((c) => el("span", "caballo " + c, "♞\uFE0E")),
+  crash: () => [iconoArticulo("cohete_rojo")],
+  raspa: () => ["papel", "plata", "oro"].map((n) => { const b = el("div", "mini-carton " + n); b.appendChild(crearFigura({ papel: "TREBOL", plata: "ESTRELLA", oro: "CORONA" }[n])); return b; }),
+};
+function arteJuego(id) {
+  const a = el("span", "arte arte-" + id);
+  a.setAttribute("aria-hidden", "true");
+  a.append(...(ARTE[id] ? ARTE[id]() : [el("span", "icono", "♦")]));
+  a.querySelectorAll("[role]").forEach((x) => { x.removeAttribute("role"); x.removeAttribute("aria-label"); });
+  return a;
+}
+function mesaEnEspera(juego) {                  // lo que se ve al abrir una mesa que aún no tiene ronda
+  const caja = el("div", "en-espera");
+  const arte = arteJuego(juego.id);
+  caja.append(arte, el("p", null, DESCRIPCIONES[juego.id] || ""));
+  $("tablero").appendChild(caja);
+  if (/^ruleta/.test(juego.id)) reposarRueda(arte.querySelector(".rueda-giro"));
+}
 
 // Juegos con interfaz propia (el resto usa los botones y el formulario de apuesta genéricos)
 const INICIOS_MESA = { blackjack: renderBlackjack, dados: renderDados };   // mesa vacía antes de apostar
@@ -1323,7 +1488,7 @@ async function canjearCodigo() {
   try {
     const r = await api("/api/codigos", "POST", { codigo: escrito });
     try { ponerSaldo((await api("/api/jugador")).saldo); } catch (e) { /* el saldo se actualizará en la próxima acción */ }
-    mensajeCodigo("¡Código " + escrito.toUpperCase() + " canjeado! +" + r.monto.toLocaleString("es") + " " + unidad(r.monto) + ".", "ok");
+    mensajeCodigo("¡Código " + escrito.toUpperCase() + " canjeado! +" + r.monto.toLocaleString("es", MILES) + " " + unidad(r.monto) + ".", "ok");
     $("codigo-entrada").value = "";
     sonar("monedas");
   } catch (e) {
@@ -1400,11 +1565,15 @@ function prepararCodigos() {
 // Se compra con el saldo del servidor. Por ahora los artículos solo se guardan: aún no cambian el aspecto del juego.
 const tiendaUI = { abierta: false, origen: null, articulos: [], saldo: 0, pendiente: null };
 
+let idsSvg = 0;
+function idUnico(base) { return base + "-" + (++idsSvg); }   // cada degradado necesita un id propio en toda la página
+
 function iconoArticulo(id) {
   const s = svg("svg", { viewBox: "0 0 80 80", class: "icono-articulo", "aria-hidden": "true" });
   const defs = svg("defs", {});
   s.appendChild(defs);
-  const degradado = (gid, a, b) => {
+  const degradado = (base, a, b) => {
+    const gid = idUnico(base);
     const g = svg("linearGradient", { id: gid, x1: 0, y1: 0, x2: 1, y2: 1 });
     g.appendChild(svg("stop", { offset: "0", "stop-color": a }));
     g.appendChild(svg("stop", { offset: "1", "stop-color": b }));
@@ -1510,7 +1679,7 @@ function tarjetaArticulo(a) {
   icono.appendChild(iconoArticulo(a.id));
   t.append(icono, el("span", "articulo-categoria", a.categoria), el("h3", "articulo-nombre", a.nombre), el("p", "articulo-desc", a.descripcion));
   const pie = el("div", "articulo-pie");
-  pie.appendChild(el("span", "articulo-precio", a.precio.toLocaleString("es") + " " + unidad(a.precio)));
+  pie.appendChild(el("span", "articulo-precio", a.precio.toLocaleString("es", MILES) + " " + unidad(a.precio)));
   const boton = el("button", a.comprado ? "comprado-btn" : null, a.comprado ? "Comprado ✓" : "Comprar");
   boton.type = "button";
   if (a.comprado) boton.disabled = true;
@@ -1522,7 +1691,7 @@ function tarjetaArticulo(a) {
 
 function dibujarTienda() {
   tiendaUI.pendiente = null;
-  $("tienda-saldo").textContent = "Tu saldo: " + tiendaUI.saldo.toLocaleString("es") + " " + unidad(tiendaUI.saldo);
+  $("tienda-saldo").textContent = "Tu saldo: " + tiendaUI.saldo.toLocaleString("es", MILES) + " " + unidad(tiendaUI.saldo);
   $("tienda-lista").replaceChildren(...tiendaUI.articulos.map(tarjetaArticulo));
 }
 
@@ -1609,9 +1778,212 @@ function prepararTienda() {
   });
 }
 
+/* ---------- Logros ---------- */
+// El servidor cuenta lo que ganas en cada ronda y desbloquea los logros solo. Aquí solo se muestran:
+// apagados mientras no se cumplen y iluminados cuando se consiguen.
+const logrosUI = { abierto: false, origen: null, lista: [], conocidos: null, sinVer: 0 };
+
+function iconoLogro(id) {
+  const s = svg("svg", { viewBox: "0 0 80 80", class: "icono-logro", "aria-hidden": "true" });
+  const defs = svg("defs", {});
+  s.appendChild(defs);
+  const degradado = (a, b) => {
+    const gid = idUnico("lg");
+    const g = svg("linearGradient", { id: gid, x1: 0, y1: 0, x2: 1, y2: 1 });
+    g.appendChild(svg("stop", { offset: "0", "stop-color": a }));
+    g.appendChild(svg("stop", { offset: "1", "stop-color": b }));
+    defs.appendChild(g);
+    return "url(#" + gid + ")";
+  };
+  const add = (padre, etiqueta, atributos) => padre.appendChild(svg(etiqueta, atributos));
+  const oro = degradado("#f8e4a8", "#b08a30");
+
+  if (id === "ganar_30k") {                     // una pila de monedas de oro
+    [56, 43, 30].forEach((cy) => {
+      add(s, "ellipse", { cx: 40, cy: cy + 8, rx: 24, ry: 8, fill: "#8a6a1c" });
+      add(s, "rect", { x: 16, y: cy, width: 48, height: 8, fill: "#8a6a1c" });
+      add(s, "ellipse", { cx: 40, cy, rx: 24, ry: 8, fill: oro, stroke: "#7a5a14", "stroke-width": 1.5 });
+      add(s, "ellipse", { cx: 40, cy, rx: 15, ry: 4.5, fill: "none", stroke: "#9a7420", "stroke-width": 1 });
+    });
+    add(s, "polygon", { points: estrella(40, 13, 9, 3.5, 4), fill: "#fff3c9" });
+  } else if (id === "ganar_50k") {              // una copa de campeón
+    add(s, "path", { d: "M25 20 H14 C14 34 19 40 28 42", fill: "none", stroke: "#b08a30", "stroke-width": 4, "stroke-linecap": "round" });
+    add(s, "path", { d: "M55 20 H66 C66 34 61 40 52 42", fill: "none", stroke: "#b08a30", "stroke-width": 4, "stroke-linecap": "round" });
+    add(s, "path", { d: "M23 12 H57 V30 C57 43 49 50 40 50 C31 50 23 43 23 30 Z", fill: oro, stroke: "#7a5a14", "stroke-width": 1.5 });
+    add(s, "rect", { x: 36.5, y: 50, width: 7, height: 11, fill: "#b08a30" });
+    add(s, "rect", { x: 27, y: 61, width: 26, height: 7, rx: 2, fill: oro, stroke: "#7a5a14", "stroke-width": 1.5 });
+    add(s, "polygon", { points: estrella(40, 30, 10, 4, 5), fill: "#fff3c9" });
+  } else if (id === "dados_3") {                // dos dados con sus puntos
+    const atras = svg("g", { transform: "rotate(-12 28 48)" });
+    s.appendChild(atras);
+    add(atras, "rect", { x: 10, y: 30, width: 36, height: 36, rx: 8, fill: "#f8f2e6", stroke: "#a99fc0", "stroke-width": 1.5 });
+    [[19, 39], [28, 48], [37, 57]].forEach(([cx, cy]) => add(atras, "circle", { cx, cy, r: 3.3, fill: "#7d1230" }));
+    const delante = svg("g", { transform: "rotate(10 52 30)" });
+    s.appendChild(delante);
+    add(delante, "rect", { x: 34, y: 12, width: 36, height: 36, rx: 8, fill: "#f8f2e6", stroke: "#a99fc0", "stroke-width": 1.5 });
+    [[42, 20], [62, 20], [52, 30], [42, 40], [62, 40]].forEach(([cx, cy]) => add(delante, "circle", { cx, cy, r: 3.3, fill: "#7d1230" }));
+  } else {                                       // logro sin icono propio: una estrella
+    add(s, "polygon", { points: estrella(40, 42, 28, 11, 5), fill: oro, stroke: "#7a5a14", "stroke-width": 1.5 });
+  }
+  return s;
+}
+
+function actualizarInsignias() {                // el puntito rojo con los logros que aún no has visto
+  ["abrir-logros", "logros-barra"].forEach((id) => {
+    const b = $(id);
+    if (!b) return;
+    let i = b.querySelector(".insignia");
+    if (!i) { i = el("span", "insignia"); b.appendChild(i); }
+    i.hidden = logrosUI.sinVer === 0;
+    i.textContent = String(logrosUI.sinVer);
+  });
+}
+
+function anunciarLogro(l) {                     // el aviso dorado que aparece al desbloquear
+  const aviso = el("div", "aviso-logro");
+  aviso.setAttribute("role", "status");
+  const icono = el("div", "aviso-icono");
+  icono.appendChild(iconoLogro(l.id));
+  const texto = el("div", "aviso-texto");
+  texto.append(el("strong", null, "¡Logro desbloqueado!"), el("span", null, l.nombre));
+  aviso.append(icono, texto);
+  aviso.addEventListener("click", () => { aviso.remove(); abrirLogros($("logros-barra") || $("abrir-logros")); });
+  document.body.appendChild(aviso);
+  sonar("logro");
+  setTimeout(() => aviso.remove(), 6500);
+}
+
+// Pregunta al servidor qué logros hay. Con avisar=true, anuncia los que se acaban de desbloquear.
+async function revisarLogros(avisar) {
+  try {
+    const d = await api("/api/logros");
+    const hechos = d.logros.filter((l) => l.desbloqueado);
+    if (avisar && logrosUI.conocidos) {
+      const nuevos = hechos.filter((l) => !logrosUI.conocidos.has(l.id));
+      nuevos.forEach((l, i) => setTimeout(() => anunciarLogro(l), i * 2200));
+      logrosUI.sinVer += nuevos.length;
+      actualizarInsignias();
+    }
+    logrosUI.conocidos = new Set(hechos.map((l) => l.id));
+    logrosUI.lista = d.logros;
+    if (logrosUI.abierto) dibujarLogros();
+  } catch (e) { /* si el servidor no tiene logros todavía, el juego sigue igual */ }
+}
+
+function tarjetaLogro(l) {
+  const t = el("div", "logro" + (l.desbloqueado ? " conseguido" : ""));
+  t.dataset.id = l.id;
+  const icono = el("div", "logro-icono");
+  icono.appendChild(iconoLogro(l.id));
+  const cuerpo = el("div", "logro-cuerpo");
+  cuerpo.appendChild(el("h3", "logro-nombre", l.nombre));
+  cuerpo.appendChild(el("p", "logro-desc", l.descripcion));
+  const porcentaje = Math.min(100, Math.round((100 * l.progreso) / l.objetivo));
+  const barra = el("div", "logro-barra");
+  barra.setAttribute("role", "progressbar");
+  barra.setAttribute("aria-valuemin", "0");
+  barra.setAttribute("aria-valuemax", String(l.objetivo));
+  barra.setAttribute("aria-valuenow", String(l.progreso));
+  barra.setAttribute("aria-label", l.nombre);
+  const relleno = el("span", "logro-relleno");
+  relleno.style.width = porcentaje + "%";
+  barra.appendChild(relleno);
+  cuerpo.appendChild(barra);
+  cuerpo.appendChild(el("p", "logro-progreso", l.progreso.toLocaleString("es", MILES) + " / " + l.objetivo.toLocaleString("es", MILES) + " " + l.unidad));
+  t.append(icono, cuerpo);
+  if (l.desbloqueado) t.appendChild(el("span", "logro-sello", "¡Conseguido!"));
+  return t;
+}
+
+function dibujarLogros() {
+  const hechos = logrosUI.lista.filter((l) => l.desbloqueado).length;
+  $("logros-resumen").textContent = "Conseguidos: " + hechos + " de " + logrosUI.lista.length;
+  $("logros-lista").replaceChildren(...logrosUI.lista.map(tarjetaLogro));
+}
+
+async function cargarLogros() {
+  $("logros-lista").replaceChildren(el("p", "tienda-cargando", "Cargando los logros…"));
+  try {
+    const d = await api("/api/logros");
+    logrosUI.lista = d.logros;
+    logrosUI.conocidos = new Set(d.logros.filter((l) => l.desbloqueado).map((l) => l.id));
+    dibujarLogros();
+  } catch (e) {
+    $("logros-lista").replaceChildren();
+    $("logros-resumen").textContent = "";
+    $("logros-mensaje").textContent = /ruta|404|not found/i.test(e.message)
+      ? "El servidor aún no tiene los logros conectados (falta añadir la ruta en Servidor.java)."
+      : e.message;
+  }
+}
+
+function abrirLogros(origen) {
+  construirLogros();
+  logrosUI.origen = origen || document.activeElement;
+  logrosUI.abierto = true;
+  logrosUI.sinVer = 0;
+  actualizarInsignias();
+  $("logros").hidden = false;
+  $("logros-mensaje").textContent = "";
+  cargarLogros();
+  $("logros").querySelector(".secundario").focus();
+}
+
+function cerrarLogros() {
+  if (!logrosUI.abierto) return;
+  logrosUI.abierto = false;
+  $("logros").hidden = true;
+  if (logrosUI.origen && logrosUI.origen.focus) logrosUI.origen.focus();
+}
+
+function construirLogros() {
+  if ($("logros")) return;
+  const fondo = el("div", "modal");
+  fondo.id = "logros";
+  fondo.hidden = true;
+  const caja = el("div", "modal-caja modal-logros");
+  caja.setAttribute("role", "dialog");
+  caja.setAttribute("aria-modal", "true");
+  caja.setAttribute("aria-labelledby", "logros-titulo");
+  const cabecera = el("div", "tienda-cabecera");
+  const titulo = el("h2", null, "Logros");
+  titulo.id = "logros-titulo";
+  const resumen = el("p", "tienda-saldo");
+  resumen.id = "logros-resumen";
+  cabecera.append(titulo, resumen);
+  const lista = el("div", "logros-lista");
+  lista.id = "logros-lista";
+  const mensaje = el("p", "codigos-mensaje");
+  mensaje.id = "logros-mensaje";
+  mensaje.setAttribute("role", "status");
+  const cerrar = el("button", "secundario", "Cerrar");
+  cerrar.type = "button";
+  caja.append(cabecera, lista, mensaje, cerrar);
+  fondo.appendChild(caja);
+  document.body.appendChild(fondo);
+
+  cerrar.addEventListener("click", cerrarLogros);
+  fondo.addEventListener("click", (ev) => { if (ev.target === fondo) cerrarLogros(); });
+  document.addEventListener("keydown", (ev) => {
+    if (!logrosUI.abierto) return;
+    if (ev.key === "Escape") cerrarLogros();
+    if (ev.key === "Tab") { ev.preventDefault(); cerrar.focus(); }      // solo hay un botón: el foco se queda en él
+  });
+}
+
+function prepararLogros() {
+  ["abrir-logros", "logros-barra"].forEach((id) => {
+    const b = $(id);
+    if (b) b.addEventListener("click", () => abrirLogros(b));
+  });
+  actualizarInsignias();
+}
+
 /* ---------- Pantallas: portada → lobby → mesa ---------- */
 function salirDePantalla() {                    // corta animaciones y esperas pendientes al cambiar de pantalla
+  sesion.turno++;
   detenerCrash();
+  if (quitarPremio) quitarPremio();
   sesion.alSalir.splice(0).forEach((f) => f());
 }
 
@@ -1621,8 +1993,9 @@ function irA(pantalla) {
   $("barra").hidden = pantalla === "portada";
   $("principal").hidden = pantalla === "portada";
   $("lobby").hidden = pantalla !== "lobby";
-  if ($("codigos-barra")) $("codigos-barra").hidden = pantalla !== "lobby";
-  if ($("tienda-barra")) $("tienda-barra").hidden = pantalla !== "lobby";
+  $("gacha").hidden = pantalla !== "gacha";
+  ["codigos-barra", "tienda-barra", "logros-barra", "gacha-barra"].forEach((id) => { if ($(id)) $(id).hidden = pantalla === "mesa"; });
+  if ($("gacha-barra")) $("gacha-barra").textContent = pantalla === "gacha" ? "Mesas" : "Gacha";
   $("mesa").hidden = pantalla !== "mesa";
   mostrarError("");
   window.scrollTo(0, 0);
@@ -1643,7 +2016,13 @@ async function dibujarRonda(r) {
   $("resultado").hidden = true;
 
   const espera = (RENDERIZADORES[sesion.juego.id] || renderGenerico)(e, $("tablero"));
+  const turno = sesion.turno;
   if (espera) await espera;                    // si el juego anima, esperamos antes de mostrar el resultado
+  if (turno !== sesion.turno) {                // te fuiste a otra pantalla mientras giraba: solo se actualiza lo tuyo
+    ponerSaldo(r.saldo);
+    if (e.terminada) revisarLogros(true);
+    return;
+  }
 
   ponerSaldo(r.saldo);
 
@@ -1661,7 +2040,7 @@ async function dibujarRonda(r) {
   res.hidden = !(e.terminada && e.resultado);
   if (!res.hidden) {
     res.className = "resultado " + e.resultado.tipo.toLowerCase();
-    res.textContent = e.resultado.mensaje + " · Pago: " + e.resultado.montoPago.toLocaleString("es") + " " + unidad(e.resultado.montoPago);
+    res.textContent = e.resultado.mensaje + " · Pago: " + e.resultado.montoPago.toLocaleString("es", MILES) + " " + unidad(e.resultado.montoPago);
   }
   $("apuesta").hidden = !e.terminada || FORMULARIO_PROPIO.has(sesion.juego.id);   // la apuesta solo se muestra entre rondas
   if (e.terminada && e.resultado) efectoFinalPila(e.resultado);
@@ -1710,6 +2089,7 @@ function abrirJuego(juego, jugador) {
   sesion.pilaPrevia = {};
   mostrarPila(0, FORMULARIO_PROPIO.has(juego.id) ? "Elige tu cartón" : "Tu apuesta");
   if (INICIOS_MESA[juego.id]) INICIOS_MESA[juego.id](null, $("tablero"));
+  else if (!FORMULARIO_PROPIO.has(juego.id)) mesaEnEspera(juego);
   if (PIE[juego.id]) PIE[juego.id]({ terminada: true }, $("acciones"));
 }
 
@@ -1718,22 +2098,22 @@ async function iniciar() {
     const jugador = await api("/api/jugador");
     const juegos = await api("/api/juegos");
     $("moneda").textContent = MONEDA;
-    $("rol").textContent = jugador.ilimitado ? "ADMIN · " + MONEDA + " ilimitados" : "JUGADOR";
+    $("rol").textContent = jugador.ilimitado ? "Admin: " + MONEDA + " ilimitados" : "";
+    $("rol").hidden = !jugador.ilimitado;
     ponerSaldo(jugador.saldo);
 
     juegos.forEach((j) => {
       const b = el("button", "tarjeta");
       b.type = "button";
-      const medalla = el("span", "medalla");
-      medalla.appendChild(el("span", "icono", ICONOS[j.id] || "♦"));
-      b.appendChild(medalla);
+      b.appendChild(arteJuego(j.id));
       b.appendChild(el("span", "nombre", j.nombre));
       b.appendChild(el("span", "descripcion", DESCRIPCIONES[j.id] || "Prueba tu suerte en esta mesa."));
-      b.appendChild(el("span", "jugar", "Jugar"));
       b.addEventListener("click", () => { sonar("tic"); abrirJuego(j, jugador); });
       $("juegos").appendChild(b);
     });
 
+    prepararGacha();
+    revisarLogros(false);                       // lee los logros ya conseguidos, sin avisar
     $("entrar").disabled = false;               // la portada solo deja entrar cuando el servidor respondió
     $("entrar").addEventListener("click", () => { sonar("entrar"); irA("lobby"); });
     $("inicio").addEventListener("click", () => irA("portada"));
@@ -1750,8 +2130,8 @@ async function iniciar() {
       const monto = Number($("monto").value);
       const j = sesion.jugador;
       if (!Number.isInteger(monto)) return mostrarError("La apuesta debe ser un número entero.");
-      if (monto < j.apuestaMinima) return mostrarError("Apuesta mínima: " + j.apuestaMinima.toLocaleString("es") + ". Toca las fichas para apostar.");
-      if (monto > j.apuestaMaxima) return mostrarError("Apuesta máxima: " + j.apuestaMaxima.toLocaleString("es") + ".");
+      if (monto < j.apuestaMinima) return mostrarError("Apuesta mínima: " + j.apuestaMinima.toLocaleString("es", MILES) + ". Toca las fichas para apostar.");
+      if (monto > j.apuestaMaxima) return mostrarError("Apuesta máxima: " + j.apuestaMaxima.toLocaleString("es", MILES) + ".");
       sesion.apuesta = monto;
       gesto("apostar");
       sonar("fichas");
@@ -1764,11 +2144,13 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v9 · tienda";
+const VERSION_FRONTEND = "v11 · gacha";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();
+prepararLogros();
 construirCrupier();
 construirControlesSonido();
+avisarMovimiento();
 
 iniciar();

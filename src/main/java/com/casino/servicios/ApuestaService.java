@@ -1,5 +1,7 @@
 package com.casino.servicios;
 
+import com.casino.eventos.EventoRonda;
+import com.casino.eventos.EventosCasino;
 import com.casino.juegos.Accion;
 import com.casino.juegos.EstadoJuego;
 import com.casino.juegos.Juego;
@@ -16,13 +18,22 @@ import java.util.concurrent.ConcurrentHashMap;
  * Único punto que mueve dinero. Cada ronda tiene su propio juego (creado por el registro),
  * así varios jugadores pueden jugar a la vez sin compartir estado.
  * Es lo que llamarán los controladores de la API web.
+ *
+ * Al liquidar una ronda avisa a EventosCasino: de ahí se alimentan los logros y,
+ * más adelante, la experiencia, las misiones y las estadísticas.
  */
 public class ApuestaService {
     private final RegistroJuegos registro;
+    private final EventosCasino eventos;
     private final Map<String, Ronda> rondasActivas = new ConcurrentHashMap<>();
 
     public ApuestaService(RegistroJuegos registro) {
+        this(registro, new EventosCasino());   // sin nadie escuchando
+    }
+
+    public ApuestaService(RegistroJuegos registro, EventosCasino eventos) {
         this.registro = registro;
+        this.eventos = eventos;
     }
 
     public EstadoRonda iniciarRonda(Jugador jugador, String juegoId, long monto) {
@@ -76,6 +87,9 @@ public class ApuestaService {
             }
             ronda.marcarLiquidada();
             rondasActivas.remove(ronda.getId());
+            // Ya se pagó: se avisa a quien escuche (logros...). Un fallo ahí nunca afecta al pago.
+            eventos.publicar(EventoRonda.de(String.valueOf(ronda.getJugador().getId()), ronda.getJuego().getId(),
+                    ronda.getApuesta().monto(), pago, estado.resultado().tipo()));
         }
         return new EstadoRonda(ronda.getId(), ronda.getJugador().getBilletera().getSaldo(), estado);
     }

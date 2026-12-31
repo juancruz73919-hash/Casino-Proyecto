@@ -3,8 +3,11 @@ package com.casino.web;
 import com.casino.aleatorio.GeneradorReal;
 import com.casino.codigos.CanjeadorCodigos;
 import com.casino.codigos.CodigosHandler;
+import com.casino.eventos.EventosCasino;
+import com.casino.gacha.GachaService;
 import com.casino.juegos.JuegosDisponibles;
 import com.casino.juegos.RegistroJuegos;
+import com.casino.logros.LogrosService;
 import com.casino.modelo.Jugador;
 import com.casino.modelo.Rol;
 import com.casino.servicios.ApuestaService;
@@ -37,10 +40,18 @@ public class Servidor {
 
         Jugador jugador = new Jugador(1, "Jugador", ROL_JUGADOR);
         RegistroJuegos registro = JuegosDisponibles.crear(new GeneradorReal());
-        ApuestaService servicio = new ApuestaService(registro);
+        // Cada ronda terminada se anuncia y los logros se actualizan solos
+        EventosCasino eventos = new EventosCasino();
+        LogrosService logros = new LogrosService();
+        eventos.registrar(logros);
+        ApuestaService servicio = new ApuestaService(registro, eventos);
 
         CanjeadorCodigos codigos = new CanjeadorCodigos(monto -> jugador.getBilletera().depositar(monto));
         TiendaService tienda = new TiendaService(monto -> jugador.getBilletera().retirar(monto));
+
+        GachaService gacha = new GachaService(new GeneradorReal(),
+                monto -> jugador.getBilletera().retirar(monto),
+                monto -> jugador.getBilletera().depositar(monto));
 
         HttpServer http;
         try {
@@ -51,6 +62,8 @@ public class Servidor {
         http.createContext("/api", new ApiHandler(jugador, registro, servicio));
         http.createContext("/api/codigos", new CodigosHandler(codigos));
         http.createContext("/api/tienda", new TiendaHandler(tienda, () -> jugador.getBilletera().getSaldo()));
+        http.createContext("/api/logros", new LogrosHandler(logros, String.valueOf(jugador.getId())));
+        http.createContext("/api/gacha", new GachaHandler(gacha, String.valueOf(jugador.getId()), () -> jugador.getBilletera().getSaldo()));
         http.createContext("/", new ArchivosEstaticos(frontend));
         ExecutorService executor = Executors.newFixedThreadPool(8);
         http.setExecutor(executor);

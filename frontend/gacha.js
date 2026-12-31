@@ -1,0 +1,326 @@
+"use strict";
+/*
+  La sala del gacha: cartel, tiradas, revelado y álbum. El servidor (GachaService.java) decide qué sale;
+  aquí solo se muestra. Usa $, el, svg, api, sonar, ponerSaldo, irA... de app.js y los dibujos de hanafuda.js.
+    GET /api/gacha · POST /api/gacha/tirar · POST /api/gacha/equipar
+*/
+const LUCES = ["grulla", "telon", "luna", "viajero", "fenix"];   // las cinco cartas SSR
+const gachaUI = { datos: null, ocupado: false, foco: null };
+
+function chelines(n) { return n.toLocaleString("es", MILES) + " " + unidad(n); }
+
+/* ---------- La carta: cara, dorso y marco según su rareza ---------- */
+function cartaHanafuda(id, rareza) {
+  const c = el("div", "hf " + rareza.toLowerCase());
+  c.appendChild(dibujarHanafuda(id));
+  return c;
+}
+
+function dorsoHanafuda() {                      // el reverso: laca roja con un crisantemo dorado
+  const d = el("div", "hf-dorso");
+  const s = svg("svg", { viewBox: "0 0 60 60", "aria-hidden": "true" });
+  for (let i = 0; i < 16; i++) s.appendChild(svg("ellipse", { cx: 30, cy: 13, rx: 3.6, ry: 10, transform: "rotate(" + i * 22.5 + " 30 30)" }));
+  s.appendChild(svg("circle", { cx: 30, cy: 30, r: 6.5 }));
+  d.appendChild(s);
+  return d;
+}
+
+function vestirDorso(nodo) {                    // pone la carta elegida como dorso de la baraja del blackjack
+  const id = gachaUI.datos && gachaUI.datos.equipada;
+  if (!id) return;
+  nodo.classList.add("con-hanafuda");
+  nodo.appendChild(dibujarHanafuda(id));
+}
+
+function abanico(ids) {
+  return ids.map((id, i) => {
+    const c = cartaHanafuda(id, "SSR");
+    c.style.setProperty("--i", String(i - (ids.length - 1) / 2));
+    return c;
+  });
+}
+
+/* ---------- La sala ---------- */
+function construirGacha() {
+  const sala = $("gacha");
+  const d = gachaUI.datos;
+  sala.replaceChildren();
+
+  const cartel = el("div", "gacha-cartel");
+  const arte = el("div", "gacha-abanico");
+  arte.setAttribute("aria-hidden", "true");
+  arte.append(...abanico(LUCES));
+  const texto = el("div", "gacha-texto");
+  texto.append(el("h2", null, "Las cinco luces"),
+    el("p", null, "Grulla, telón, luna, lluvia y fénix: las cinco cartas más valiosas de la baraja hanafuda. Reúnelas y úsalas como dorso en el blackjack."));
+  const botones = el("div", "gacha-botones");
+  [[1, "Una carta", d.precioUna], [10, "Diez cartas", d.precioDiez]].forEach(([veces, nombre, precio]) => {
+    const b = el("button", "gacha-tirar" + (veces === 10 ? " diez" : ""));
+    b.type = "button";
+    b.id = "gacha-tirar-" + veces;
+    b.append(el("span", null, nombre), el("small", null, chelines(precio)));
+    b.addEventListener("click", () => tirarGacha(veces));
+    botones.appendChild(b);
+  });
+  const mensaje = el("p", "gacha-mensaje");
+  mensaje.id = "gacha-mensaje";
+  mensaje.setAttribute("role", "status");
+  const garantia = el("p", "gacha-garantia");
+  garantia.id = "gacha-garantia";
+  texto.append(botones, mensaje, garantia);
+  cartel.append(texto, arte);
+
+  const p = d.probabilidades;
+  const reglas = el("p", "gacha-reglas", "Probabilidades por carta: SSR " + p.SSR + " %, SR " + p.SR + " %, R " + p.R
+    + " %. La tirada de diez trae al menos una SR. Si una carta se repite, recuperas parte de lo pagado.");
+
+  const album = el("div", "album");
+  album.id = "album";
+  sala.append(cartel, reglas, album);
+  refrescarGacha();
+}
+
+function refrescarGacha() {
+  const d = gachaUI.datos;
+  $("gacha-garantia").textContent = d.faltan === 1 ? "Tu próxima carta es una SSR segura." : "SSR asegurada en " + d.faltan + " cartas como máximo.";
+  const tengo = d.cartas.filter((c) => c.cantidad > 0).length;
+  const cabecera = el("div", "album-cabecera");
+  cabecera.append(el("h2", null, "Tu álbum"), el("p", null, tengo === d.cartas.length ? "¡Completo! " + tengo + " cartas" : tengo + " de " + d.cartas.length + " cartas"));
+  const rejilla = el("div", "album-rejilla");
+  d.cartas.forEach((c) => rejilla.appendChild(fichaAlbum(c)));
+  $("album").replaceChildren(cabecera, rejilla);
+}
+
+function fichaAlbum(c) {
+  const la = c.cantidad > 0;
+  const enUso = gachaUI.datos.equipada === c.id;
+  const b = el("button", "album-carta" + (la ? "" : " falta") + (enUso ? " en-uso" : ""));
+  b.type = "button";
+  b.dataset.id = c.id;
+  b.disabled = !la;
+  b.appendChild(la ? cartaHanafuda(c.id, c.rareza) : dorsoHanafuda());
+  b.appendChild(el("span", "album-rareza " + c.rareza.toLowerCase(), c.rareza));
+  if (c.cantidad > 1) b.appendChild(el("span", "album-cantidad", "×" + c.cantidad));
+  b.append(el("strong", null, la ? c.nombre : "Sin descubrir"), el("small", null, enUso ? "En uso" : la ? c.mes : ""));
+  if (la) {
+    b.title = enUso ? "Volver al dorso normal" : "Usar como dorso en el blackjack";
+    b.setAttribute("aria-pressed", String(enUso));
+    b.addEventListener("click", () => equiparCarta(enUso ? "" : c.id));
+  }
+  return b;
+}
+
+async function equiparCarta(id) {
+  try {
+    const r = await api("/api/gacha/equipar", "POST", { carta: id });
+    gachaUI.datos.equipada = r.equipada;
+    sonar("carta");
+    refrescarGacha();
+    const b = document.querySelector('.album-carta[data-id="' + (id || gachaUI.foco) + '"]');
+    if (b) b.focus({ preventScroll: true });
+    gachaUI.foco = id;
+    mensajeGacha(id ? "Este será el dorso de tus cartas en el blackjack." : "Vuelves al dorso normal.");
+  } catch (e) { mensajeGacha(e.message, true); }
+}
+
+function mensajeGacha(texto, error) {
+  const m = $("gacha-mensaje");
+  if (!m) return;
+  m.textContent = texto || "";
+  m.classList.toggle("error-texto", !!error);
+}
+
+/* ---------- Tirar y revelar ---------- */
+async function tirarGacha(veces) {
+  if (gachaUI.ocupado) return;
+  gachaUI.ocupado = true;
+  mensajeGacha("");
+  try {
+    const r = await api("/api/gacha/tirar", "POST", { veces });
+    ponerSaldo(r.saldo - r.devuelto);           // primero se ve el cobro; lo devuelto llega al terminar
+    sonar("fichas");
+    gachaUI.foco = null;
+    await revelarTirada(r, veces);
+  } catch (e) {
+    sonar("error");
+    mensajeGacha(e.message, true);
+  } finally {
+    gachaUI.ocupado = false;
+  }
+}
+
+function pausa(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+async function revelarTirada(r, veces) {
+  const mejor = ["SSR", "SR", "R"].find((x) => r.cartas.some((c) => c.rareza === x));
+  const capa = el("div", "tirada");
+  capa.id = "tirada";
+  capa.setAttribute("role", "dialog");
+  capa.setAttribute("aria-modal", "true");
+  capa.setAttribute("aria-label", "Tus cartas del gacha");
+  const saltar = el("button", "secundario tirada-saltar", "Saltar");
+  saltar.type = "button";
+  const escena = el("div", "tirada-escena");
+  const pie = el("div", "tirada-pie");
+  capa.append(saltar, escena, pie);
+  document.body.appendChild(capa);
+  document.body.classList.add("sin-desplazar");
+  saltar.focus();
+
+  let saltado = reducir, despertar = () => {};
+  const esperar = (ms) => (saltado ? Promise.resolve() : Promise.race([pausa(ms), new Promise((ok) => { despertar = ok; })]));
+  saltar.addEventListener("click", () => { saltado = true; despertar(); });
+
+  // 1. El mazo se carga de luz: su color adelanta la mejor carta que viene dentro
+  if (!saltado) {
+    const mazo = el("div", "mazo " + mejor.toLowerCase());
+    mazo.append(el("i", "mazo-aura"), dorsoHanafuda(), dorsoHanafuda(), dorsoHanafuda());
+    escena.appendChild(mazo);
+    sonar("invocar");
+    await esperar(1700);
+    mazo.classList.add("estalla");
+    await esperar(380);
+    escena.replaceChildren();
+  }
+
+  // 2. Las cartas boca abajo: se voltean al tocarlas
+  const mesa = el("div", "tirada-cartas" + (r.cartas.length === 1 ? " una" : ""));
+  escena.appendChild(mesa);
+  let quedan = r.cartas.length, avisarFin = () => {};
+  const fin = new Promise((ok) => { avisarFin = ok; });
+  const piezas = r.cartas.map((c, i) => {
+    const b = el("button", "volteo " + c.rareza.toLowerCase());
+    b.type = "button";
+    b.setAttribute("aria-label", "Carta " + (i + 1) + ", boca abajo");
+    b.style.setProperty("--i", String(i));
+    const giro = el("span", "volteo-giro");
+    const cara = el("span", "volteo-cara");
+    cara.appendChild(cartaHanafuda(c.id, c.rareza));
+    const reverso = el("span", "volteo-reverso");
+    reverso.appendChild(dorsoHanafuda());
+    giro.append(reverso, cara);
+    const datos = el("span", "volteo-datos");
+    datos.append(el("strong", null, c.nombre), el("small", c.nueva ? "nueva-carta" : "repetida", c.nueva ? "Nueva" : "Repetida: +" + c.devuelve.toLocaleString("es", MILES)));
+    b.append(giro, datos);
+    b.voltear = () => {
+      if (b.classList.contains("abierta")) return;
+      b.classList.add("abierta");
+      b.setAttribute("aria-label", c.nombre + ", " + c.rareza + (c.nueva ? ", nueva" : ", repetida"));
+      if (!saltado) sonar(c.rareza === "R" ? "carta" : "brillo");
+      if (--quedan === 0) avisarFin();
+    };
+    b.addEventListener("click", async () => {
+      if (b.classList.contains("abierta") || gachaUI.enLuz) return;
+      if (c.rareza === "SSR" && !saltado) await mostrarLuz(capa, c, esperar);
+      b.voltear();
+    });
+    mesa.appendChild(b);
+    return { b, c };
+  });
+
+  const todas = el("button", null, r.cartas.length === 1 ? "Voltear" : "Voltear todas");
+  todas.type = "button";
+  todas.addEventListener("click", async () => {
+    if (gachaUI.enLuz) return;
+    todas.disabled = true;
+    for (const { b, c } of piezas) {
+      if (b.classList.contains("abierta")) continue;
+      if (c.rareza === "SSR" && !saltado) await mostrarLuz(capa, c, esperar);
+      b.voltear();
+      await esperar(170);
+    }
+  });
+  pie.appendChild(todas);
+  saltar.addEventListener("click", () => piezas.forEach(({ b }) => b.voltear()));
+  if (saltado) piezas.forEach(({ b }) => b.voltear());
+  else todas.focus();
+  await fin;
+
+  // 3. Resumen
+  saltar.remove();
+  try { gachaUI.datos = await api("/api/gacha"); } catch (e) { /* el álbum se actualizará en la próxima visita */ }
+  ponerSaldo(r.saldo);
+  refrescarGacha();
+  refrescarCartel();
+  const nuevas = r.cartas.filter((c) => c.nueva).length;
+  const partes = [nuevas === 0 ? "Ninguna carta nueva" : nuevas === 1 ? "1 carta nueva" : nuevas + " cartas nuevas"];
+  if (r.devuelto > 0) partes.push("recuperas " + chelines(r.devuelto));
+  const otra = el("button", null, "Repetir: " + chelines(veces === 10 ? gachaUI.datos.precioDiez : gachaUI.datos.precioUna));
+  otra.type = "button";
+  const volver = el("button", "secundario", "Ver el álbum");
+  volver.type = "button";
+  pie.replaceChildren(el("p", null, partes.join(" y ") + "."), volver, otra);
+  volver.focus();
+
+  await new Promise((ok) => {
+    const cerrar = (repetir) => {
+      document.removeEventListener("keydown", tecla);
+      capa.remove();
+      document.body.classList.remove("sin-desplazar");
+      $("gacha-tirar-" + veces).focus({ preventScroll: true });
+      ok();
+      if (repetir) setTimeout(() => tirarGacha(veces), 0);
+    };
+    const tecla = (ev) => { if (ev.key === "Escape") cerrar(false); };
+    document.addEventListener("keydown", tecla);
+    volver.addEventListener("click", () => cerrar(false));
+    otra.addEventListener("click", () => cerrar(true));
+  });
+}
+
+// Una de las cinco luces: la pantalla entera se vuelve dorada
+async function mostrarLuz(capa, c, esperar) {
+  gachaUI.enLuz = true;
+  const luz = el("div", "luz");
+  const k = el("span", "luz-kanji", "光");
+  k.lang = "ja";
+  k.setAttribute("aria-hidden", "true");
+  const texto = el("div", "luz-texto");
+  texto.append(el("span", "luz-rareza", "SSR"), el("strong", null, c.nombre), el("small", null, c.mes));
+  luz.append(el("i", "luz-rayos"), k, cartaHanafuda(c.id, "SSR"), texto);
+  capa.appendChild(luz);
+  sonar("luz");
+  await Promise.race([esperar(3400), new Promise((ok) => setTimeout(() => luz.addEventListener("click", ok, { once: true }), 500))]);
+  luz.classList.add("fuera");
+  await esperar(260);
+  luz.remove();
+  gachaUI.enLuz = false;
+}
+
+/* ---------- Accesos: portada, barra y cartel del lobby ---------- */
+function refrescarCartel() {
+  const c = $("cartel-gacha");
+  const d = gachaUI.datos;
+  const tengo = d.cartas.filter((x) => x.cantidad > 0).length;
+  const texto = el("span", "cartel-texto");
+  texto.append(el("strong", null, "Gacha hanafuda"),
+    el("span", null, tengo === 0 ? "Consigue tu primera carta por " + chelines(d.precioUna) + "." : "Llevas " + tengo + " de " + d.cartas.length + " cartas en tu álbum."));
+  const arte = el("span", "cartel-arte");
+  arte.setAttribute("aria-hidden", "true");
+  arte.append(...abanico(LUCES));
+  c.replaceChildren(texto, arte);
+}
+
+async function abrirGacha() {
+  irA("gacha");
+  mensajeGacha("");
+}
+
+async function prepararGacha() {
+  $("portada-cartas").append(...abanico(LUCES));
+  try {
+    gachaUI.datos = await api("/api/gacha");
+  } catch (e) {                                 // servidor sin gacha: el resto del casino funciona igual
+    ["abrir-gacha", "gacha-barra", "cartel-gacha"].forEach((id) => $(id).remove());
+    return;
+  }
+  construirGacha();
+  refrescarCartel();
+  $("abrir-gacha").disabled = false;
+  $("abrir-gacha").addEventListener("click", () => { sonar("entrar"); abrirGacha(); });
+  ["gacha-barra", "cartel-gacha"].forEach((id) => $(id).addEventListener("click", () => {
+    if (id === "gacha-barra" && !$("gacha").hidden) return irA("lobby");
+    sonar("tic");
+    abrirGacha();
+  }));
+}

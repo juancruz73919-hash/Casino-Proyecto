@@ -4,24 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Casino Virtual</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23c4203b'/%3E%3Ccircle cx='32' cy='27' r='17' fill='%23fff6df'/%3E%3Cpath d='M0 48C18 38 46 38 64 48V64H0Z' fill='%231c1524'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="estilos.css">
+  <link rel="stylesheet" href="gacha.css">
 </head>
 <body>
   <p id="error" class="error" role="alert" hidden></p>
 
   <!-- Pantalla de inicio -->
   <section id="portada" class="portada">
-    <div class="portada-marco" aria-hidden="true">
-      <span class="palo p1">♠</span><span class="palo p2">♥</span>
-      <span class="palo p3">♦</span><span class="palo p4">♣</span>
-    </div>
+    <div id="portada-cartas" class="portada-cartas" aria-hidden="true"></div>
     <div class="portada-centro">
       <h1 class="portada-titulo">Casino Virtual</h1>
-      <div class="regla" aria-hidden="true"><span>◆</span></div>
-      <p class="portada-texto">Elige tu mesa y juega con chelines virtuales. Todo el ambiente de un casino, sin arriesgar dinero real.</p>
-      <button id="entrar" class="entrar" disabled>Entrar al casino</button>
+      <p class="portada-texto">Ocho mesas y una baraja hanafuda por completar. Todo se juega con chelines virtuales, nunca con dinero real.</p>
+      <div class="portada-botones">
+        <button id="entrar" class="entrar" disabled>Entrar al casino</button>
+        <button id="abrir-gacha" class="entrar gacha-boton" type="button" disabled>Abrir el gacha</button>
+      </div>
       <div class="enlaces-portada">
         <button id="abrir-tienda" class="enlace-codigos" type="button">Tienda</button>
+        <button id="abrir-logros" class="enlace-codigos" type="button">Logros</button>
         <button id="abrir-codigos" class="enlace-codigos" type="button">Introducir código</button>
       </div>
     </div>
@@ -30,18 +32,23 @@
   <header id="barra" class="barra" hidden>
     <button id="inicio" class="marca" type="button">Casino Virtual</button>
     <div class="cuenta">
-      <button id="tienda-barra" class="codigos-barra secundario" type="button" hidden>Tienda</button>
-      <button id="codigos-barra" class="codigos-barra secundario" type="button" hidden>Códigos</button>
-      <span id="rol" class="etiqueta"></span>
+      <button id="gacha-barra" class="codigos-barra secundario" type="button">Gacha</button>
+      <button id="logros-barra" class="codigos-barra secundario" type="button">Logros</button>
+      <button id="tienda-barra" class="codigos-barra secundario" type="button">Tienda</button>
+      <button id="codigos-barra" class="codigos-barra secundario" type="button">Códigos</button>
+      <span id="rol" class="etiqueta" hidden></span>
       <span class="saldo-caja">Saldo <strong id="saldo">–</strong> <span id="moneda"></span></span>
     </div>
   </header>
 
   <main id="principal" hidden>
     <section id="lobby" hidden>
+      <button id="cartel-gacha" class="cartel-gacha" type="button"></button>
       <h2 class="titulo-seccion">Elige tu mesa</h2>
       <div id="juegos" class="tarjetas"></div>
     </section>
+
+    <section id="gacha" class="gacha" hidden></section>
 
     <section id="mesa" hidden>
       <button id="volver" class="secundario" type="button">← Lobby</button>
@@ -61,6 +68,8 @@
   </main>
 
   <script src="sonido.js"></script>
+  <script src="hanafuda.js"></script>
+  <script src="gacha.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

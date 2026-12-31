@@ -92,7 +92,7 @@ public class Tragamonedas implements Juego {
         if (carretes[0] == carretes[1] && carretes[1] == carretes[2]) {
             Simbolo s = carretes[0];
             resultado = new ResultadoJuego(ResultadoJuego.Tipo.GANA, monto * s.pagoTres,
-                    "¡Tres " + s.plural + "! Pagas ×" + s.pagoTres + ".");
+                    "¡Tres " + s.plural + "! Paga ×" + s.pagoTres + ".");
         } else if (cerezas == 2) {
             resultado = new ResultadoJuego(ResultadoJuego.Tipo.EMPATE, monto,
                     "Dos cerezas. Recuperas tu apuesta.");
