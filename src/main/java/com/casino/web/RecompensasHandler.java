@@ -15,6 +15,8 @@ import java.util.Map;
  *   POST /api/recompensas/novedades  lo que pasó desde la última vez
  *   POST /api/recompensas/cofre | ruleta | rescate
  *   POST /api/recompensas/doble      {"color":"rojo"|"negro"}
+ *   POST /api/recompensas/fiebre     enciende el modo fiebre
+ *   POST /api/recompensas/jefe | jefe/jugar {"sena":"zorro"} | mascara {"mascara":"roja"}
  *   POST /api/recompensas/plantar    quedarse con el premio
  */
 class RecompensasHandler implements HttpHandler {
@@ -49,9 +51,13 @@ class RecompensasHandler implements HttpHandler {
                 case "/cofre" -> responder(ex, 200, recompensas.abrirCofre());
                 case "/ruleta" -> responder(ex, 200, recompensas.girarDiaria());
                 case "/rescate" -> responder(ex, 200, recompensas.rescatar());
-                case "/doble" -> {
-                    Object color = cuerpo instanceof Map<?, ?> m ? m.get("color") : null;
-                    responder(ex, 200, recompensas.doblar(color instanceof String s ? s : ""));
+                case "/doble" -> responder(ex, 200, recompensas.doblar(texto(cuerpo, "color")));
+                case "/fiebre" -> responder(ex, 200, recompensas.encenderFiebre());
+                case "/jefe" -> responder(ex, 200, recompensas.retarJefe());
+                case "/jefe/jugar" -> responder(ex, 200, recompensas.jugarJefe(texto(cuerpo, "sena")));
+                case "/mascara" -> {
+                    recompensas.ponerMascara(texto(cuerpo, "mascara"));
+                    responder(ex, 200, Map.of("ok", true));
                 }
                 case "/plantar" -> {
                     recompensas.plantarDoble();
@@ -67,6 +73,10 @@ class RecompensasHandler implements HttpHandler {
         } finally {
             ex.close();
         }
+    }
+
+    private static String texto(Object cuerpo, String clave) {
+        return cuerpo instanceof Map<?, ?> m && m.get(clave) instanceof String s ? s : "";
     }
 
     private static void responder(HttpExchange ex, int codigo, Object cuerpo) throws IOException {

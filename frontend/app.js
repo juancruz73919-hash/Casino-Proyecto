@@ -698,8 +698,8 @@ function renderTragamonedas(e, cont) {
         tira.appendChild(s);
       }
       n.replaceChildren(tira);
-      const dur = 1100 + i * 550 + (tension ? 2000 : 0);
-      if (tension) setTimeout(() => { n.classList.add("tension"); sonar("tension"); }, 1650);
+      const dur = (1100 + i * 550) * (Recompensas.enFiebre() ? 0.6 : 1) + (tension ? 2000 : 0);
+      if (tension) setTimeout(() => { n.classList.add("tension"); sonar("tension"); }, Recompensas.enFiebre() ? 990 : 1650);
       tira.animate([{ transform: "translateY(-" + (100 * total / (total + 1)) + "%)", filter: "blur(2px)" }, { filter: "blur(1.5px)", offset: 0.6 }, { transform: "translateY(0)", filter: "blur(0)" }],
         { duration: dur, easing: "cubic-bezier(.25, .55, .35, 1.02)" });
       setTimeout(() => {
@@ -779,7 +779,7 @@ function reposarRueda(rueda) {
   if (!reducir) rueda.animate([{ transform: "rotate(" + a + "deg)" }, { transform: "rotate(" + (a + 360) + "deg)" }], { duration: 360 / 7 * 1000, iterations: Infinity });
 }
 
-const GIRO_MS = 5600;
+const giroMs = () => (Recompensas.enFiebre() ? 2800 : 5600);   // en fiebre todo va más rápido
 
 // Gira la rueda hasta dejar la casilla `indice` en el ángulo `parada` (0 = arriba, donde está el puntero).
 // Devuelve una Promise que termina cuando la rueda frena, o null si no hay que animar.
@@ -793,10 +793,10 @@ function animarRueda(rueda, indice, total, clave, parada = 0) {
   sesion.vistas[clave] = indice;
   rueda.style.transform = "rotate(" + destino + "deg)";
   if (repetido || reducir) return null;
-  sonar("rueda", { dur: GIRO_MS / 1000, ticks: 6 * total });
+  sonar("rueda", { dur: giroMs() / 1000, ticks: 6 * total });
   rueda.animate([{ transform: "rotate(" + inicio + "deg)" }, { transform: "rotate(" + destino + "deg)" }],
-    { duration: GIRO_MS, easing: "cubic-bezier(.16, .6, .2, 1)" });
-  return new Promise((resolver) => setTimeout(resolver, GIRO_MS + 150));
+    { duration: giroMs(), easing: "cubic-bezier(.16, .6, .2, 1)" });
+  return new Promise((resolver) => setTimeout(resolver, giroMs() + 150));
 }
 
 // La bola de la ruleta europea: corre al revés que la rueda y cae hacia los números al frenar
@@ -805,8 +805,8 @@ function animarBola(orbita, bola, parada) {
   bola.classList.add("dentro");
   if (reducir) return;
   orbita.animate([{ transform: "rotate(" + (parada + 360 * 9) + "deg)" }, { transform: "rotate(" + parada + "deg)" }],
-    { duration: GIRO_MS, easing: "cubic-bezier(.2, .55, .3, 1)" });
-  bola.animate([{ top: "0.5%", offset: 0 }, { top: "0.5%", offset: 0.58 }, { top: "15%", offset: 0.68 }, { top: "9%", offset: 0.75 }, { top: "15%", offset: 0.82 }, { top: "12.5%", offset: 0.87 }, { top: "15%", offset: 0.92 }, { top: "15%", offset: 1 }], { duration: GIRO_MS });
+    { duration: giroMs(), easing: "cubic-bezier(.2, .55, .3, 1)" });
+  bola.animate([{ top: "0.5%", offset: 0 }, { top: "0.5%", offset: 0.58 }, { top: "15%", offset: 0.68 }, { top: "9%", offset: 0.75 }, { top: "15%", offset: 0.82 }, { top: "12.5%", offset: 0.87 }, { top: "15%", offset: 0.92 }, { top: "15%", offset: 1 }], { duration: giroMs() });
 }
 
 function renderRuleta(e, cont) {
@@ -1999,6 +1999,7 @@ function irA(pantalla) {
   Recompensas.ocultarDoble();
   $("hud").hidden = pantalla !== "lobby" && pantalla !== "mesa";
   if (!$("hud").hidden) Recompensas.refrescar();
+  if (pantalla === "portada") Partidas.refrescar();
   $("portada").hidden = pantalla !== "portada";
   $("barra").hidden = pantalla === "portada";
   $("principal").hidden = pantalla === "portada";
@@ -2124,6 +2125,8 @@ async function iniciar() {
     });
 
     await Recompensas.iniciar(jugador);        // nivel, límite de apuesta, cofre y bote
+    $("abrir-partidas").addEventListener("click", Partidas.abrir);
+    Partidas.refrescar();
     prepararGacha();
     revisarLogros(false);                       // lee los logros ya conseguidos, sin avisar
     $("entrar").disabled = false;               // la portada solo deja entrar cuando el servidor respondió
@@ -2156,7 +2159,7 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v12 · niveles y rachas";
+const VERSION_FRONTEND = "v13 · fiebre, zorro y partidas";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();

@@ -4,6 +4,8 @@ import com.casino.aleatorio.GeneradorAleatorio;
 import com.casino.eventos.EventoRonda;
 import com.casino.eventos.ObservadorRondas;
 import com.casino.gacha.GachaService;
+import com.casino.guardado.Datos;
+import com.casino.guardado.Guardable;
 import com.casino.modelo.Billetera;
 
 import java.time.Clock;
@@ -19,9 +21,9 @@ import java.util.Map;
  * Todo lo que da ganas de seguir jugando: niveles, racha caliente, cofre por rondas, bote acumulado,
  * doble o nada, ruleta diaria y raspa de rescate. Escucha cada ronda que termina.
  * Los premios se deciden SIEMPRE aquí, en el servidor; la página solo los muestra.
- * Se guarda en memoria: se pierde al reiniciar el servidor, igual que el saldo.
+ * También lleva el modo fiebre y el reto del zorro. Se guarda en la partida.
  */
-public class RecompensasService implements ObservadorRondas {
+public class RecompensasService implements ObservadorRondas, Guardable {
 
     public static final int RONDAS_POR_COFRE = 10;
     public static final long BOTE_INICIAL = 5_000;
@@ -32,6 +34,17 @@ public class RecompensasService implements ObservadorRondas {
     public static final long DOBLE_TOPE = 100_000;
     public static final long RESCATE_LIMITE = 100;
     public static final Duration RESCATE_ESPERA = Duration.ofMinutes(5);
+
+    public static final int FIEBRE_POR_RONDA = 8;                 // % de la barra
+    public static final int FIEBRE_EXTRA_POR_GANAR = 4;
+    public static final Duration FIEBRE_DURACION = Duration.ofSeconds(60);
+    public static final long FIEBRE_TOPE_POR_NIVEL = 2_000;       // máximo de regalo por fiebre: esto × nivel
+
+    public static final int JEFE_CADA = 5;                        // niveles
+    public static final int JEFE_ESPERA = 10;                     // partidas para reintentar si pierdes
+    public static final long JEFE_PREMIO_POR_NIVEL = 1_000;
+    /** Máscara única que da cada jefe. Después de la última, los jefes dan solo chelines. */
+    private static final List<String> MASCARAS = List.of("roja", "dorada", "negra", "sakura");
 
     private static final int[] BONO_POR_RACHA = {0, 0, 5, 10, 15, 25};   // % de lo ganado de más
     private static final long[] RULETA_PREMIOS = {100, 200, 300, 500, 750, 1_000, 2_000, 5_000};
@@ -55,6 +68,13 @@ public class RecompensasService implements ObservadorRondas {
     private LocalDate ultimaRuleta;
     private int diasSeguidos;
     private Instant ultimoRescate;
+    private int fiebreCarga;         // 0 a 100
+    private Instant fiebreHasta;     // null = sin fiebre
+    private long fiebreDado;         // regalado en la fiebre actual
+    private int jefesVencidos;
+    private int jefeEspera;
+    private DueloZorro duelo;
+    private String mascara = "";
     private final List<Map<String, Object>> novedades = new ArrayList<>();
 
     public RecompensasService(String jugadorId, Billetera billetera, GachaService gacha,
@@ -85,12 +105,26 @@ public class RecompensasService implements ObservadorRondas {
                 billetera.depositar(bono);
                 novedades.add(novedad("racha", "monto", bono, "racha", racha, "porcentaje", porcentaje));
             }
+            if (fiebreActiva()) {        // premio doble: se regala otra vez lo ganado, hasta el tope
+                long extra = Math.min(ganancia, FIEBRE_TOPE_POR_NIVEL * nivel - fiebreDado);
+                if (extra > 0) {
+                    fiebreDado += extra;
+                    billetera.depositar(extra);
+                    novedades.add(novedad("fiebre", "monto", extra));
+                }
+            }
             dobleMonto = e.pagado() <= DOBLE_TOPE ? e.pagado() : 0;
             dobleVueltas = 0;
         } else {
             if (ganancia < 0) racha = 0;
             dobleMonto = 0;
         }
+
+        if (!fiebreActiva() && fiebreCarga < 100) {
+            fiebreCarga = Math.min(100, fiebreCarga + FIEBRE_POR_RONDA + (ganancia > 0 ? FIEBRE_EXTRA_POR_GANAR : 0));
+            if (fiebreCarga == 100) novedades.add(novedad("fiebreLista"));
+        }
+        if (jefeEspera > 0) jefeEspera--;
 
         rondasCofre++;
         if (rondasCofre >= RONDAS_POR_COFRE) {
@@ -119,7 +153,7 @@ public class RecompensasService implements ObservadorRondas {
             billetera.depositar(premio);
             long ahora = Niveles.apuestaMaxima(nivel);
             novedades.add(novedad("nivel", "nivel", nivel, "titulo", Niveles.titulo(nivel), "monto", premio,
-                    "nuevoLimite", ahora > antes ? ahora : 0L));
+                    "nuevoLimite", ahora > antes ? ahora : 0L, "jefe", nivel % JEFE_CADA == 0));
         }
     }
 
@@ -144,6 +178,9 @@ public class RecompensasService implements ObservadorRondas {
         d.put("ruleta", mapa("disponible", disponible, "dia", disponible ? diaQueToca(hoy) : diasSeguidos,
                 "porcentaje", porcentajeDia(disponible ? diaQueToca(hoy) : diasSeguidos), "premios", premios));
 
+        d.put("fiebre", mapa("carga", fiebreCarga, "milisegundos", fiebreRestante(), "duracion", FIEBRE_DURACION.toMillis(),
+                "tope", FIEBRE_TOPE_POR_NIVEL * nivel, "dado", fiebreDado));
+        d.put("jefe", estadoJefe());
         d.put("rescate", mapa("disponible", puedeRescatar(), "segundos", segundosParaRescate(), "limite", RESCATE_LIMITE));
         return d;
     }
@@ -161,6 +198,135 @@ public class RecompensasService implements ObservadorRondas {
         long monto = suerte < 60 ? 200 : suerte < 85 ? 500 : suerte < 97 ? 1_500 : 5_000;
         billetera.depositar(monto);
         return mapa("tipo", "chelines", "monto", monto);
+    }
+
+    /* ---------- modo fiebre ---------- */
+    private long fiebreRestante() {
+        return fiebreHasta == null ? 0 : Math.max(0, Duration.between(reloj.instant(), fiebreHasta).toMillis());
+    }
+
+    private boolean fiebreActiva() {
+        return fiebreRestante() > 0;
+    }
+
+    public synchronized Map<String, Object> encenderFiebre() {
+        if (fiebreActiva()) throw new IllegalStateException("La fiebre ya está encendida.");
+        if (fiebreCarga < 100) throw new IllegalStateException("La barra de fiebre todavía no está llena.");
+        fiebreCarga = 0;
+        fiebreDado = 0;
+        fiebreHasta = reloj.instant().plus(FIEBRE_DURACION);
+        return mapa("milisegundos", fiebreRestante());
+    }
+
+    /* ---------- el jefe de la casa ---------- */
+    private int nivelJefe() {
+        return JEFE_CADA * (jefesVencidos + 1);
+    }
+
+    private int palabraJefe() {
+        return Math.max(38, 50 - 4 * jefesVencidos);   // cada zorro miente un poco más
+    }
+
+    private String mascaraJefe() {
+        return jefesVencidos < MASCARAS.size() ? MASCARAS.get(jefesVencidos) : "";
+    }
+
+    private Map<String, Object> estadoJefe() {
+        Map<String, Object> d = mapa("nivel", nivelJefe(), "desbloqueado", nivel >= nivelJefe(), "espera", jefeEspera,
+                "premio", JEFE_PREMIO_POR_NIVEL * nivelJefe(), "mascara", mascaraJefe(), "palabra", palabraJefe(),
+                "mascaras", MASCARAS.subList(0, Math.min(jefesVencidos, MASCARAS.size())), "puesta", mascara);
+        d.put("duelo", duelo == null ? null : estadoDuelo());
+        return d;
+    }
+
+    private Map<String, Object> estadoDuelo() {
+        return mapa("mios", duelo.mios, "suyos", duelo.suyos, "pista", duelo.pista, "para", DueloZorro.PARA_GANAR);
+    }
+
+    /** Empieza el duelo, o sigue el que quedó a medias. */
+    public synchronized Map<String, Object> retarJefe() {
+        if (duelo == null) {
+            if (nivel < nivelJefe()) throw new IllegalStateException("El zorro te espera en el nivel " + nivelJefe() + ".");
+            if (jefeEspera > 0) throw new IllegalStateException("Juega " + jefeEspera + " partidas más para volver a retarlo.");
+            duelo = DueloZorro.nuevo(palabraJefe(), azar);
+        }
+        return estadoDuelo();
+    }
+
+    public synchronized Map<String, Object> jugarJefe(String sena) {
+        if (duelo == null) throw new IllegalStateException("No hay ningún duelo en curso.");
+        DueloZorro.Jugada j = duelo.jugar(sena, azar);
+        Map<String, Object> d = estadoDuelo();
+        d.put("zorro", j.zorro());
+        d.put("resultado", j.resultado());
+        d.put("terminado", duelo.terminado());
+        if (duelo.terminado()) {
+            boolean gano = duelo.mios > duelo.suyos;
+            d.put("gano", gano);
+            if (gano) {
+                long premio = JEFE_PREMIO_POR_NIVEL * nivelJefe();
+                String nueva = mascaraJefe();
+                billetera.depositar(premio);
+                if (!nueva.isEmpty()) mascara = nueva;
+                jefesVencidos++;
+                d.put("premio", premio);
+                d.put("mascara", nueva);
+            } else {
+                jefeEspera = JEFE_ESPERA;
+                d.put("espera", jefeEspera);
+            }
+            duelo = null;
+        }
+        return d;
+    }
+
+    public synchronized void ponerMascara(String cual) {
+        if (!cual.isEmpty() && (MASCARAS.indexOf(cual) < 0 || MASCARAS.indexOf(cual) >= jefesVencidos)) {
+            throw new IllegalArgumentException("Todavía no tienes esa máscara.");
+        }
+        mascara = cual;
+    }
+
+    /* ---------- guardado ---------- */
+    @Override
+    public String clave() { return "recompensas"; }
+
+    @Override
+    public synchronized Map<String, Object> exportar() {
+        return mapa("nivel", nivel, "xp", xp, "racha", racha, "mejorRacha", mejorRacha, "rondasCofre", rondasCofre,
+                "cofres", cofres, "bote", bote, "ultimaRuleta", ultimaRuleta == null ? "" : ultimaRuleta.toString(),
+                "diasSeguidos", diasSeguidos, "ultimoRescate", ultimoRescate == null ? "" : ultimoRescate.toString(),
+                "fiebreCarga", fiebreCarga, "fiebreHasta", fiebreActiva() ? fiebreHasta.toString() : "", "fiebreDado", fiebreDado,
+                "jefesVencidos", jefesVencidos, "jefeEspera", jefeEspera, "mascara", mascara,
+                "duelo", duelo == null ? null : mapa("mios", duelo.mios, "suyos", duelo.suyos, "pista", duelo.pista));
+    }
+
+    @Override
+    public synchronized void importar(Map<String, Object> d) {
+        nivel = Math.max(1, Datos.entero(d, "nivel", 1));
+        xp = Math.min(Datos.largo(d, "xp", 0), Niveles.xpParaSubir(nivel) - 1);
+        racha = Datos.entero(d, "racha", 0);
+        mejorRacha = Datos.entero(d, "mejorRacha", 0);
+        rondasCofre = Datos.entero(d, "rondasCofre", 0);
+        cofres = Datos.entero(d, "cofres", 0);
+        bote = Math.max(BOTE_INICIAL, Datos.largo(d, "bote", BOTE_INICIAL));
+        ultimaRuleta = Datos.fecha(d, "ultimaRuleta");
+        diasSeguidos = Datos.entero(d, "diasSeguidos", 0);
+        ultimoRescate = Datos.instante(d, "ultimoRescate");
+        fiebreCarga = Math.min(100, Datos.entero(d, "fiebreCarga", 0));
+        fiebreHasta = Datos.instante(d, "fiebreHasta");
+        fiebreDado = Datos.largo(d, "fiebreDado", 0);
+        jefesVencidos = Datos.entero(d, "jefesVencidos", 0);
+        jefeEspera = Datos.entero(d, "jefeEspera", 0);
+        mascara = "";
+        try { ponerMascara(Datos.texto(d, "mascara")); } catch (IllegalArgumentException e) { /* máscara desconocida */ }
+        Map<String, Object> du = Datos.mapa(d.get("duelo"));
+        String pista = Datos.texto(du, "pista");
+        duelo = DueloZorro.SENAS.contains(pista) ? new DueloZorro(palabraJefe(), Math.min(2, Datos.entero(du, "mios", 0)),
+                Math.min(2, Datos.entero(du, "suyos", 0)), pista) : null;
+        dobleMonto = 0;
+        dobleVueltas = 0;
+        novedades.clear();
     }
 
     /* ---------- doble o nada ---------- */

@@ -4,3 +4,6 @@ out/
 .idea/
 .vscode/
 *.iml
+
+# Partidas guardadas de cada jugador
+partidas/

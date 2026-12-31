@@ -14,6 +14,12 @@ public class Billetera {
         return saldo;
     }
 
+    /** Solo para cargar una partida guardada. */
+    public synchronized void fijarSaldo(long saldo) {
+        if (saldo < 0) throw new IllegalArgumentException("Saldo negativo");
+        this.saldo = saldo;
+    }
+
     public boolean isIlimitada() {
         return ilimitada;
     }

@@ -44,6 +44,16 @@ public class ApuestaService {
         this.limite = limite;
     }
 
+    /** Lo apostado en rondas sin terminar. Se guarda como saldo: si se cierra el casino, no se pierde. */
+    public long apostadoEnJuego() {
+        return rondasActivas.values().stream().mapToLong(r -> r.getApuesta().monto()).sum();
+    }
+
+    /** Olvida las rondas abiertas al cambiar de partida. */
+    public void cancelarRondas() {
+        rondasActivas.clear();
+    }
+
     public EstadoRonda iniciarRonda(Jugador jugador, String juegoId, long monto) {
         Apuesta apuesta = new Apuesta(jugador, monto); // valida límites
         long maximo = limite.getAsLong();

@@ -11,7 +11,7 @@ const Recompensas = (() => {
     { id: "tema-medianoche", nombre: "Medianoche", nivel: 5 },
     { id: "tema-oro", nombre: "Oro", nivel: 8 },
   ];
-  let datos = null, limiteCasino = Infinity, recibido = 0, reloj = null, cola = [], mostrando = false, turnoDoble = 0;
+  let datos = null, limiteCasino = Infinity, recibido = 0, reloj = null, cola = [], mostrando = false, turnoDoble = 0, finFiebre = 0, relojFiebre = null;
 
   const num = (n) => n.toLocaleString("es", MILES);
   const chel = (n) => num(n) + " " + unidad(n);
@@ -86,17 +86,73 @@ const Recompensas = (() => {
     const bote = el("div", "rc-caja rc-bote");
     bote.appendChild(el("small", null, "Bote acumulado"));
     bote.appendChild(el("strong", "rc-bote-cifra", num(datos.bote)));
-    bote.appendChild(el("small", null, "Cuanto más apuestas, más opciones"));
-    hud.appendChild(bote);
+    bote.appendChild(el("small", null, "Más apuesta, más opciones"));
+
+    const f = datos.fiebre, lista = f.carga >= 100 && !enFiebre();
+    const fiebre = boton("rc-caja rc-fiebre" + (lista ? " listo" : ""), "", encenderFiebre);
+    fiebre.disabled = !lista;
+    const sello = el("span", "rc-sello", "熱");
+    sello.lang = "ja";
+    sello.setAttribute("aria-hidden", "true");
+    fiebre.appendChild(sello);
+    const fi = el("span", "rc-info");
+    fi.appendChild(el("strong", null, enFiebre() ? "¡En fiebre!" : lista ? "¡Encender fiebre!" : "Modo fiebre"));
+    fi.appendChild(barra(f.carga, 100, "fiebre"));
+    fi.appendChild(el("small", null, "Ganancias ×2 por 60 s, hasta +" + num(f.tope)));
+    fiebre.appendChild(fi);
+    hud.append(fiebre, bote);
 
     const extras = el("div", "rc-extras");
     const diaria = boton("rc-diaria", datos.ruleta.disponible ? "Ruleta diaria gratis" : "Ruleta diaria: vuelve mañana", abrirRuleta);
     diaria.disabled = !datos.ruleta.disponible;
     extras.appendChild(diaria);
+    const reto = Jefe.boton(datos.jefe);
+    if (reto) extras.appendChild(reto);
     if (datos.saldo < datos.rescate.limite) extras.appendChild(botonRescate());
     hud.appendChild(extras);
     document.body.classList.toggle("rc-ardiendo", datos.racha >= 3);
-    try { Sonido.intensidad(datos.racha >= 5 ? 2 : datos.racha >= 3 ? 1 : 0); } catch (e) { /* sin audio */ }
+    try { Sonido.intensidad(enFiebre() ? 3 : datos.racha >= 5 ? 2 : datos.racha >= 3 ? 1 : 0); } catch (e) { /* sin audio */ }
+  }
+
+  /* ---------- modo fiebre ---------- */
+  function enFiebre() { return finFiebre > Date.now(); }
+
+  function latirFiebre() {                      // la cuenta atrás; el que manda es el reloj del servidor
+    const quedan = finFiebre - Date.now();
+    let cartel = $("rc-fiebre-cartel");
+    document.body.classList.toggle("rc-en-fiebre", quedan > 0);
+    if (quedan <= 0) {
+      clearInterval(relojFiebre);
+      relojFiebre = null;
+      if (cartel) { cartel.remove(); refrescar(); }
+      return;
+    }
+    if (!cartel) {
+      cartel = el("div", "rc-fiebre-cartel");
+      cartel.id = "rc-fiebre-cartel";
+      const jp = el("b", null, "フィーバー");
+      jp.lang = "ja";
+      cartel.append(jp, el("span", null, "¡Ganancias ×2!"), el("strong"), el("small"));
+      $("hud").before(cartel);
+    }
+    const s = Math.ceil(quedan / 1000), cifra = cartel.querySelector("strong");
+    if (cifra.textContent !== String(s)) {
+      cifra.textContent = String(s);
+      if (s <= 5) sonar("tic");
+    }
+    cartel.classList.toggle("final", s <= 10);
+    cartel.querySelector("small").textContent = datos.fiebre.dado >= datos.fiebre.tope ? "Llegaste al máximo: +" + num(datos.fiebre.tope)
+      : "+" + num(datos.fiebre.dado) + " de " + num(datos.fiebre.tope);
+    if (!relojFiebre) relojFiebre = setInterval(latirFiebre, 200);
+  }
+
+  async function encenderFiebre() {
+    try {
+      await enviar("fiebre");
+      sonar("fiebre");
+      await refrescar();
+      if (!reducir) { const lluvia = el("div", "recompensa"); document.body.appendChild(lluvia); lloverMonedas(lluvia, 30, 2400); setTimeout(() => lluvia.remove(), 3200); }
+    } catch (e) { mostrarError(e.message); refrescar(); }
   }
 
   function segundosRescate() {
@@ -119,6 +175,9 @@ const Recompensas = (() => {
   function guardar(nuevo) {
     datos = nuevo;
     recibido = Date.now();
+    finFiebre = datos.fiebre.milisegundos > 0 ? recibido + datos.fiebre.milisegundos : 0;
+    latirFiebre();
+    Jefe.vestir(datos.jefe.puesta);
     if (sesion.jugadorBase && !sesion.jugadorBase.ilimitado) {
       const antes = sesion.jugadorBase.apuestaMaxima;
       const ahora = Math.min(limiteCasino, datos.apuestaMaxima);
@@ -176,7 +235,7 @@ const Recompensas = (() => {
     c.appendChild(el("p", null, "Cada partida da 20 XP, y 10 más si ganas. No importa cuánto apuestes. Al subir recibes chelines."));
     const lista = el("ul", "rc-lista");
     [["Nivel 1", "Apuestas hasta 1.000"], ["Nivel 2", "Apuestas hasta 2.000 y cartón Oro"], ["Nivel 3", "Mesa Jade"],
-     ["Nivel 4", "Apuestas hasta 5.000"], ["Nivel 5", "Mesa Medianoche"], ["Nivel 7", "Apuestas hasta 10.000"], ["Nivel 8", "Mesa Oro"]]
+     ["Nivel 4", "Apuestas hasta 5.000"], ["Nivel 5", "Mesa Medianoche y primer reto del zorro"], ["Nivel 7", "Apuestas hasta 10.000"], ["Nivel 8", "Mesa Oro"]]
       .forEach(([n, premio]) => {
         const li = el("li", datos.nivel >= Number(n.split(" ")[1]) ? "hecho" : "");
         li.appendChild(el("strong", null, n));
@@ -196,6 +255,8 @@ const Recompensas = (() => {
       temas.appendChild(b);
     });
     c.appendChild(temas);
+    c.appendChild(el("h3", null, "Máscara del crupier"));
+    c.appendChild(Jefe.selector(datos.jefe));
   }
 
   /* ---------- cofre ---------- */
@@ -402,7 +463,7 @@ const Recompensas = (() => {
       titulo = "¡Subiste a nivel " + n.nivel + "!";
       cifra = "+" + num(n.monto);
       const tema = TEMAS.find((t) => t.nivel === n.nivel);
-      detalle = [n.titulo, n.nuevoLimite ? "apuestas hasta " + num(Math.min(n.nuevoLimite, limiteCasino)) : "", tema ? "mesa " + tema.nombre + " desbloqueada" : ""]
+      detalle = [n.titulo, n.nuevoLimite ? "apuestas hasta " + num(Math.min(n.nuevoLimite, limiteCasino)) : "", tema ? "mesa " + tema.nombre + " desbloqueada" : "", n.jefe ? "el zorro acepta tu reto" : ""]
         .filter(Boolean).join(". ");
       sonar("nivel");
     } else if (n.tipo === "bote") {
@@ -411,6 +472,16 @@ const Recompensas = (() => {
       detalle = "El bote vuelve a empezar";
       sonar("nivel");
       sonar("ganar", { intensidad: 3 });
+    } else if (n.tipo === "fiebre") {
+      titulo = "Fiebre ×2";
+      cifra = "+" + num(n.monto);
+      detalle = "Ganancia doblada";
+      sonar("racha");
+    } else if (n.tipo === "fiebreLista") {
+      titulo = "¡Fiebre lista!";
+      cifra = "";
+      detalle = "Enciéndela en el panel de arriba";
+      sonar("fiebre");
     } else if (n.tipo === "racha") {
       titulo = "Racha de " + n.racha;
       cifra = "+" + num(n.monto);
@@ -433,7 +504,7 @@ const Recompensas = (() => {
     setTimeout(() => {
       caja.classList.add("fuera");
       setTimeout(() => { caja.remove(); mostrando = false; siguiente(); }, 300);
-    }, grande ? 2800 : 1600);
+    }, grande ? 2800 : enFiebre() ? 900 : 1600);
   }
 
   async function trasRonda(res, apostado) {
@@ -449,5 +520,6 @@ const Recompensas = (() => {
     } catch (e) { /* sin novedades */ }
   }
 
-  return { iniciar, refrescar, trasRonda, ocultarDoble, abrirRescate, botonRescate: () => (datos && datos.saldo < datos.rescate.limite ? botonRescate() : null) };
+  return { boton, ventana, enFiebre, mostrarSaldo: () => datos && ponerSaldo(datos.saldo),
+           iniciar, refrescar, trasRonda, ocultarDoble, abrirRescate, botonRescate: () => (datos && datos.saldo < datos.rescate.limite ? botonRescate() : null) };
 })();

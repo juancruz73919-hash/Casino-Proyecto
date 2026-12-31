@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Map;
 
 /** Convertidor JSON mínimo (sin librerías). Escribe Map, List, records, enums y números; lee JSON básico. */
-final class Json {
+public final class Json {
     private Json() {}
 
-    static String escribir(Object v) {
+    public static String escribir(Object v) {
         StringBuilder sb = new StringBuilder();
         escribir(v, sb, 0);
         return sb.toString();
@@ -87,7 +87,7 @@ final class Json {
     }
 
     // ---------- lectura ----------
-    static Object leer(String texto) {
+    public static Object leer(String texto) {
         Lector l = new Lector(texto);
         Object v = l.valor(0);
         l.espacios();

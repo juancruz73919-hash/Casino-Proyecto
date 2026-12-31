@@ -1,9 +1,12 @@
 package com.casino.gacha;
 
 import com.casino.aleatorio.GeneradorAleatorio;
+import com.casino.guardado.Datos;
+import com.casino.guardado.Guardable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongConsumer;
@@ -19,9 +22,9 @@ import java.util.function.LongConsumer;
  *  - La tirada de 10 trae al menos una SR o mejor.
  *  - Una carta repetida devuelve parte de lo pagado, según su rareza.
  *
- * Se guarda en memoria: se pierde al reiniciar el servidor, igual que el saldo.
+ * El álbum se guarda en la partida (de un solo jugador).
  */
-public class GachaService {
+public class GachaService implements Guardable {
     public static final long PRECIO_UNA = 300;
     public static final long PRECIO_DIEZ = 2_700;
     public static final int GARANTIA_SSR = 50;
@@ -61,15 +64,45 @@ public class GachaService {
         String equipada = "";  // carta usada como dorso en el blackjack ("" = el normal)
     }
 
+    private final String jugadorId;
     private final GeneradorAleatorio generador;
     private final LongConsumer cobrador;
     private final LongConsumer abonador;
     private final Map<String, Album> albumes = new HashMap<>();
 
-    public GachaService(GeneradorAleatorio generador, LongConsumer cobrador, LongConsumer abonador) {
+    public GachaService(String jugadorId, GeneradorAleatorio generador, LongConsumer cobrador, LongConsumer abonador) {
+        this.jugadorId = jugadorId;
         this.generador = generador;
         this.cobrador = cobrador;
         this.abonador = abonador;
+    }
+
+    @Override
+    public String clave() { return "gacha"; }
+
+    @Override
+    public synchronized Map<String, Object> exportar() {
+        Album a = album(jugadorId);
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("cantidades", new LinkedHashMap<>(a.cantidades));
+        d.put("sinSsr", a.sinSsr);
+        d.put("equipada", a.equipada);
+        return d;
+    }
+
+    @Override
+    public synchronized void importar(Map<String, Object> datos) {
+        Album a = new Album();
+        Map<String, Object> cantidades = Datos.mapa(datos.get("cantidades"));
+        for (CartaGacha c : CATALOGO) {
+            int n = Datos.entero(cantidades, c.id(), 0);
+            if (n > 0) a.cantidades.put(c.id(), n);
+        }
+        a.sinSsr = Math.min(GARANTIA_SSR - 1, Datos.entero(datos, "sinSsr", 0));
+        String equipada = Datos.texto(datos, "equipada");
+        a.equipada = a.cantidades.containsKey(equipada) ? equipada : "";
+        albumes.clear();
+        albumes.put(jugadorId, a);
     }
 
     public List<CartaGacha> catalogo() {

@@ -2,11 +2,14 @@ package com.casino.logros;
 
 import com.casino.eventos.EventoRonda;
 import com.casino.eventos.ObservadorRondas;
+import com.casino.guardado.Datos;
+import com.casino.guardado.Guardable;
 import com.casino.modelo.ResultadoJuego;
 
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,9 +20,9 @@ import java.util.Set;
  * desbloqueado se queda desbloqueado para siempre.
  *
  * Para añadir un logro basta una línea en CATALOGO (y su icono en iconoLogro de app.js).
- * Se guarda en memoria: se pierde al reiniciar el servidor (igual que el saldo y la tienda).
+ * Se guarda en la partida.
  */
-public class LogrosService implements ObservadorRondas {
+public class LogrosService implements ObservadorRondas, Guardable {
 
     public static final String GANADO = "ganado";
     private static final String PREFIJO_VICTORIAS = "victorias:";
@@ -71,6 +74,38 @@ public class LogrosService implements ObservadorRondas {
             boolean hecho = c != null && c.desbloqueados.contains(l.id());
             return new Estado(l, progreso, hecho, hecho ? c.cuando.get(l.id()) : null);
         }).toList();
+    }
+
+    @Override
+    public String clave() { return "logros"; }
+
+    @Override
+    public synchronized Map<String, Object> exportar() {
+        Map<String, Object> d = new LinkedHashMap<>();
+        porJugador.forEach((id, c) -> {
+            Map<String, Object> hechos = new LinkedHashMap<>();
+            for (String l : c.desbloqueados) hechos.put(l, String.valueOf(c.cuando.get(l)));
+            d.put(id, Map.of("ganado", c.ganado, "victorias", c.victorias, "hechos", hechos));
+        });
+        return d;
+    }
+
+    @Override
+    public synchronized void importar(Map<String, Object> datos) {
+        porJugador.clear();
+        datos.forEach((id, v) -> {
+            Map<String, Object> m = Datos.mapa(v);
+            Contadores c = new Contadores();
+            c.ganado = Datos.largo(m, "ganado", 0);
+            Map<String, Object> victorias = Datos.mapa(m.get("victorias"));
+            for (String juego : victorias.keySet()) c.victorias.put(juego, Datos.largo(victorias, juego, 0));
+            Map<String, Object> hechos = Datos.mapa(m.get("hechos"));
+            for (String l : hechos.keySet()) {
+                c.desbloqueados.add(l);
+                c.cuando.put(l, Datos.instante(hechos, l));
+            }
+            porJugador.put(id, c);
+        });
     }
 
     private static long valor(Contadores c, String metrica) {

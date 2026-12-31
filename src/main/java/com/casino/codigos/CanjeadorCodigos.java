@@ -1,5 +1,9 @@
 package com.casino.codigos;
 
+import com.casino.guardado.Datos;
+import com.casino.guardado.Guardable;
+
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -12,7 +16,7 @@ import java.util.function.LongConsumer;
  *
  * Los códigos no distinguen mayúsculas de minúsculas ("gold" = "GOLD") y se ignoran los espacios.
  */
-public class CanjeadorCodigos {
+public class CanjeadorCodigos implements Guardable {
 
     /** Códigos y lo que regalan, en chelines. Para añadir uno nuevo basta una línea. */
     private static final Map<String, Long> CODIGOS = Map.of(
@@ -31,6 +35,20 @@ public class CanjeadorCodigos {
 
     public CanjeadorCodigos(LongConsumer abonador) {
         this.abonador = abonador;
+    }
+
+    @Override
+    public String clave() { return "codigos"; }
+
+    @Override
+    public synchronized Map<String, Object> exportar() {
+        return Map.of("canjeados", List.copyOf(canjeados));
+    }
+
+    @Override
+    public synchronized void importar(Map<String, Object> datos) {
+        canjeados.clear();
+        canjeados.addAll(Datos.textos(datos, "canjeados"));
     }
 
     public synchronized Resultado canjear(String jugadorId, String codigoEscrito) {

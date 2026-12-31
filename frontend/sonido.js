@@ -124,6 +124,11 @@ const Sonido = (() => {
       golpe(c, o, t, { f: 500, f2: 3500, q: 1, dur: 0.4, vol: 0.2 });
       tono(c, o, t, { f: 330, f2: 990, tipo: "sawtooth", dur: 0.35, vol: 0.08 });
     },
+    // empieza la fiebre: sirena de pachinko y campanas
+    fiebre(c, o, t) {
+      for (let i = 0; i < 3; i++) tono(c, o, t + i * 0.24, { f: 620, f2: 1240, tipo: "square", dur: 0.22, vol: 0.07 });
+      [784, 988, 1175, 1568, 1976].forEach((f, i) => tono(c, o, t + 0.7 + i * 0.07, { f, tipo: "triangle", dur: 0.5, vol: 0.16 }));
+    },
     // un cofre que se abre
     cofre(c, o, t) {
       golpe(c, o, t, { tipo: "lowpass", f: 700, dur: 0.14, vol: 0.4 });
@@ -354,7 +359,7 @@ const Sonido = (() => {
   let fuerza = 0;                        // 0 normal, 1 y 2: con racha entran los tambores
 
   function programarCompas(c, t, n) {
-    for (let x = 0; fuerza && x < DURACION_COMPAS; x += fuerza > 1 ? 0.3 : 0.6) {
+    for (let x = 0; fuerza && x < DURACION_COMPAS; x += [0.6, 0.3, 0.225][fuerza - 1]) {
       tono(c, busMusica, t + x, { f: 120, f2: 55, dur: 0.18, vol: 0.09 + 0.03 * fuerza, ataque: 0.004 });
     }
     ACORDES[n % ACORDES.length].forEach((f) => {
