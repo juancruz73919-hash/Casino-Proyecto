@@ -119,6 +119,19 @@ const Sonido = (() => {
       [523, 659, 784, 1047].forEach((f, i) => tono(c, o, t + i * 0.11, { f, tipo: "triangle", dur: 0.3, vol: 0.22 }));
       [1047, 1319, 1568].forEach((f) => tono(c, o, t + 0.5, { f, tipo: "triangle", dur: 0.9, vol: 0.13 }));
     },
+    // una mejora del árbol: un arpa breve y pétalos al viento
+    florecer(c, o, t) {
+      [587, 740, 880, 1175, 1480, 1760].forEach((f, i) => tono(c, o, t + i * 0.055, { f, tipo: "triangle", dur: 0.55, vol: 0.15 }));
+      golpe(c, o, t + 0.1, { tipo: "highpass", f: 2500, f2: 6500, dur: 0.6, vol: 0.05 });
+    },
+    // empieza un festival: tres golpes de taiko y una campanilla
+    festival(c, o, t) {
+      [0, 0.2, 0.32].forEach((d, i) => {
+        tono(c, o, t + d, { f: i === 1 ? 105 : 130, f2: 58, dur: 0.32, vol: 0.5 });
+        golpe(c, o, t + d, { tipo: "lowpass", f: 900, f2: 200, dur: 0.07, vol: 0.25 });
+      });
+      [1175, 1760].forEach((f, i) => tono(c, o, t + 0.55 + i * 0.09, { f, tipo: "triangle", dur: 0.7, vol: 0.13 }));
+    },
     // la racha se enciende: un soplo que sube
     racha(c, o, t) {
       golpe(c, o, t, { f: 500, f2: 3500, q: 1, dur: 0.4, vol: 0.2 });

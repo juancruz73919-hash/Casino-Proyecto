@@ -102,7 +102,7 @@ const Recompensas = (() => {
     const fi = el("span", "rc-info");
     fi.appendChild(el("strong", null, enFiebre() ? "¡En fiebre!" : lista ? "¡Encender fiebre!" : "Modo fiebre"));
     fi.appendChild(barra(f.carga, 100, "fiebre"));
-    fi.appendChild(el("small", null, "Ganancias ×2 por 60 s, hasta +" + num(f.tope)));
+    fi.appendChild(el("small", null, "Ganancias " + veces(f.centesimas) + " por " + f.duracion / 1000 + " s, hasta +" + num(f.tope)));
     fiebre.appendChild(fi);
     hud.append(fiebre, bote);
 
@@ -169,18 +169,20 @@ const Recompensas = (() => {
     setTimeout(() => f.remove(), reducir ? 1500 : 1700);
   }
 
-  // Lo que cuenta sin interrumpir: EXP ganada y chelines extra por tu nivel
+  // Lo que cuenta sin interrumpir: EXP ganada y chelines extra por nivel, maestría y festival
+  const EXTRAS = { multiplicador: (n) => "nivel " + veces(n.centesimas), maestria: (n) => "maestría +" + n.porcentaje + " %", festival: (n) => "festival " + veces(100 + n.porcentaje) };
   function anotar(lista, ronda, antes) {
-    const xp = lista.find((n) => n.tipo === "xp"), multi = lista.find((n) => n.tipo === "multiplicador");
+    const xp = lista.find((n) => n.tipo === "xp"), extras = lista.filter((n) => EXTRAS[n.tipo]);
+    const suma = extras.reduce((t, n) => t + n.monto, 0), motivo = extras.map((n) => EXTRAS[n.tipo](n)).join(", ");
     const caja = document.querySelector(".rc-nivel");
     if (xp && aLaVista(caja)) flotar("+" + xp.puntos + " EXP", "xp", caja);
     else if (xp && !$("mesa").hidden) franjaXp(xp.puntos, antes);
-    if (!multi) return;
-    flotar("+" + num(multi.monto), "chelines", $("saldo"));
+    if (!suma) return;
+    flotar("+" + num(suma), "chelines", $("saldo"));
     const placa = document.querySelector(".recompensa:not(.fuera) .premio-placa");
-    if (placa) placa.appendChild(el("span", "premio-nivel", "+" + num(multi.monto) + " más por tu nivel (" + veces(multi.centesimas) + ")"));
+    if (placa) placa.appendChild(el("span", "premio-nivel", "+" + num(suma) + " extra: " + motivo));
     const res = $("resultado");
-    if (sesion.rondaId === ronda && !res.hidden) res.appendChild(el("span", "rc-extra-nivel", " · Tu nivel te da +" + num(multi.monto) + " (" + veces(multi.centesimas) + ")"));
+    if (sesion.rondaId === ronda && !res.hidden) res.appendChild(el("span", "rc-extra-nivel", " · +" + num(suma) + " extra (" + motivo + ")"));
   }
 
   // Subida de nivel: la medalla pasa del número viejo al nuevo y se van sumando las mejoras
@@ -227,7 +229,7 @@ const Recompensas = (() => {
       cartel.id = "rc-fiebre-cartel";
       const jp = el("b", null, "フィーバー");
       jp.lang = "ja";
-      cartel.append(jp, el("span", null, "¡Ganancias ×2!"), el("strong"), el("small"));
+      cartel.append(jp, el("span", null, "¡Ganancias " + veces(datos.fiebre.centesimas) + "!"), el("strong"), el("small"));
       $("hud").before(cartel);
     }
     const s = Math.ceil(quedan / 1000), cifra = cartel.querySelector("strong");
@@ -266,6 +268,8 @@ const Recompensas = (() => {
     }
     dibujar();
     aplicarTema(temaGuardado());
+    Progreso.ponerFestival(datos.festival);
+    Progreso.puntoMejoras(datos.mejorables);
   }
 
   async function refrescar() {
@@ -520,7 +524,7 @@ const Recompensas = (() => {
           await pausa(reducir ? 400 : 1600);
           if (turno === turnoDoble) mostrarDoble();
         } else {
-          texto.textContent = "Salió " + r.carta + ". Perdiste " + chel(r.apostado) + ".";
+          texto.textContent = "Salió " + r.carta + ". Perdiste " + chel(r.apostado) + "." + textoRed(r);
           sonar("perder");
           mostrarPila(r.apostado, "Perdido", "pierde");
           botones.remove();
@@ -529,6 +533,7 @@ const Recompensas = (() => {
     };
     botones.appendChild(boton("rc-rojo", "♥ Rojo", () => elegir("rojo")));
     botones.appendChild(boton("rc-negro", "♠ Negro", () => elegir("negro")));
+    if (oferta.triple) botones.appendChild(boton("rc-triple", "Triple o nada", () => { sonar("tic"); mostrarTriple(oferta); }));
     botones.appendChild(boton("secundario", "Me lo quedo", () => {
       ocultarDoble();
       enviar("plantar").catch(() => {});
@@ -538,6 +543,59 @@ const Recompensas = (() => {
     panel.appendChild(botones);
     ancla.after(panel);
     setTimeout(() => { if (panel.isConnected) asomar(panel, true); }, 400);   // cuando termina de aparecer
+  }
+
+  const textoRed = (r) => (r.recupera ? " Tu red de seguridad recupera " + chel(r.recupera) + "." : "");
+
+  /* ---------- triple o nada (se desbloquea en el árbol) ---------- */
+  function mostrarTriple(oferta) {
+    ocultarDoble();
+    const turno = turnoDoble, panel = el("div", "rc-doble");
+    panel.id = "rc-doble";
+    panel.appendChild(el("h3", null, "Triple o nada"));
+    const texto = el("p", null, "Una de las tres cartas convierte " + chel(oferta.monto) + " en " + chel(oferta.monto * 3) + ". Es tu última apuesta de esta ronda.");
+    texto.setAttribute("role", "status");
+    const tres = el("div", "rc-tres"), pie = el("div", "rc-doble-botones");
+    const cartas = [0, 1, 2].map((i) => {
+      const b = boton("", "?", () => elegir(i));
+      b.setAttribute("aria-label", "Carta " + (i + 1));
+      tres.appendChild(b);
+      return b;
+    });
+    const elegir = async (i) => {
+      cartas.forEach((b) => (b.disabled = true));
+      pie.remove();
+      try {
+        const r = await enviar("triple", { carta: i });
+        const ver = (k) => { cartas[k].classList.remove("volteando"); cartas[k].classList.add(k === r.premiada ? "gana" : "nada"); cartas[k].textContent = k === r.premiada ? "×3" : "–"; };
+        cartas[i].classList.add("tuya", "volteando");
+        sonar("tension");
+        await pausa(reducir ? 0 : 700);
+        ver(i);
+        sonar("carta");
+        await pausa(reducir ? 0 : 450);
+        cartas.forEach((b, k) => { if (k !== i) ver(k); });
+        await refrescar();
+        if (turno !== turnoDoble) return;
+        ponerSaldo(datos.saldo);
+        if (r.acerto) {
+          texto.textContent = "¡Era esa! Te llevas " + chel(r.premio) + ".";
+          mostrarPremio(r.premio, r.apostado);
+          sonar("ganar", { intensidad: 3 });
+          mostrarPila(r.premio, "Premio", "gana", "todo");
+          revisarLogros(true);
+        } else {
+          texto.textContent = "Estaba en la carta " + (r.premiada + 1) + ". Perdiste " + chel(r.apostado) + "." + textoRed(r);
+          sonar("perder");
+          mostrarPila(r.apostado, "Perdido", "pierde");
+        }
+      } catch (e) { mostrarError(e.message); ocultarDoble(); refrescar(); }
+    };
+    pie.appendChild(boton("secundario", "Volver", () => mostrarDoble()));
+    panel.append(texto, tres, pie);
+    $("resultado").after(panel);
+    asomar(panel, true);
+    cartas[0].focus({ preventScroll: true });
   }
 
   /* ---------- fanfarrias ---------- */
@@ -556,10 +614,20 @@ const Recompensas = (() => {
       sonar("nivel");
       sonar("ganar", { intensidad: 3 });
     } else if (n.tipo === "fiebre") {
-      titulo = "Fiebre ×2";
+      titulo = "Fiebre " + veces(n.centesimas);
       cifra = "+" + num(n.monto);
-      detalle = "Ganancia doblada";
+      detalle = "Regalo de la fiebre";
       sonar("racha");
+    } else if (n.tipo === "festivalNuevo") {
+      titulo = "¡Festival en " + n.juego + "!";
+      cifra = veces(n.centesimas);
+      detalle = "en todo lo que ganes en esa mesa";
+      sonar("festival");
+    } else if (n.tipo === "maestriaNivel") {
+      titulo = "Maestría " + n.nivel + " en " + n.juego;
+      cifra = "";
+      detalle = n.rango + ": +" + n.porcentaje + " % en esta mesa y " + chel(n.monto) + " de premio";
+      sonar("logro");
     } else if (n.tipo === "fiebreLista") {
       titulo = "¡Fiebre lista!";
       cifra = "";
@@ -584,12 +652,13 @@ const Recompensas = (() => {
     const grande = n.tipo === "bote";
     const caja = el("div", clase + (grande ? " grande" : ""));
     caja.setAttribute("role", "status");
+    if (n.tipo === "maestriaNivel") caja.appendChild(Progreso.medalla(n));
     caja.appendChild(el("strong", "rc-f-titulo", titulo));
     if (cifra) caja.appendChild(el("span", "rc-f-cifra", cifra));
     caja.appendChild(el("span", null, detalle));
     document.body.appendChild(caja);
     if (grande && !reducir) lloverMonedas(caja, 40, 3000);
-    quitarTras(caja, grande ? 2800 : enFiebre() ? 900 : 1600);
+    quitarTras(caja, grande ? 2800 : n.tipo === "festivalNuevo" || n.tipo === "maestriaNivel" ? 2600 : enFiebre() ? 900 : 1600);
   }
 
   function quitarTras(caja, ms) {
@@ -608,7 +677,8 @@ const Recompensas = (() => {
     try {
       const r = await enviar("novedades");
       anotar(r.novedades, ronda, antes);
-      cola.push(...r.novedades.filter((n) => n.tipo !== "xp" && n.tipo !== "multiplicador"));
+      cola.push(...r.novedades.filter((n) => n.tipo !== "xp" && !EXTRAS[n.tipo]));
+      if (r.novedades.some((n) => n.tipo === "maestriaNivel")) Progreso.leerMaestrias();
       const espera = !reducir && res.montoPago > apostado ? 1800 : 0;   // que primero se vea el premio
       setTimeout(siguiente, espera);
     } catch (e) { /* sin novedades */ }

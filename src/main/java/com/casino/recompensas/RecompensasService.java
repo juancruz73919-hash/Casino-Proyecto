@@ -7,6 +7,7 @@ import com.casino.gacha.GachaService;
 import com.casino.guardado.Datos;
 import com.casino.guardado.Guardable;
 import com.casino.modelo.Billetera;
+import com.casino.mejoras.MejorasService;
 import com.casino.tienda.TiendaService;
 
 import java.time.Clock;
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongSupplier;
+import java.util.function.ToIntFunction;
 import java.util.function.Predicate;
 
 /**
@@ -39,6 +41,14 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     /** Volver a tener esto después de un cartón de rescate cuenta como remontada (para los logros). */
     public static final long REMONTADA = 5_000;
     public static final int RONDAS_POR_COFRE_CON_LLAVE = 8;
+
+    /** Lo que se puede arriesgar en el doble y el triple, según la mejora Mesa alta. */
+    private static final long[] TOPES_RIESGO = {DOBLE_TOPE, 250_000, 1_000_000};
+    public static final int TRIPLE_CARTAS = 3;                    // una de ellas gana, y paga ×3: es justo
+    public static final long RED_MAXIMO = 20_000;
+    /** Multiplicador de la fiebre, en centésimas, según la mejora Fiebre intensa. */
+    private static final int[] FIEBRE_MULTIPLICADOR = {200, 250, 300, 400};
+    private static final int FIEBRE_SEGUNDOS_POR_MEJORA = 15;
 
     public static final int FIEBRE_POR_RONDA = 8;                 // % de la barra
     public static final int FIEBRE_EXTRA_POR_GANAR = 4;
@@ -76,6 +86,11 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     private int remontadas;
     private LongSupplier enJuego = () -> 0;                  // lo apostado en rondas sin terminar
     private Predicate<String> amuletos = (id) -> false;      // qué amuletos de la tienda lleva puestos
+    private ToIntFunction<String> mejora = (id) -> 0;        // nivel de cada mejora del árbol
+    private ToIntFunction<String> maestria = (juego) -> 0;   // % extra por la maestría de esa mesa
+    private ToIntFunction<String> festival = (juego) -> 0;   // % extra si esa mesa está de festival
+    private int triplesGanados;
+    private int festivalesGanados;
     private int fiebreCarga;         // 0 a 100
     private Instant fiebreHasta;     // null = sin fiebre
     private long fiebreDado;         // regalado en la fiebre actual
@@ -112,6 +127,8 @@ public class RecompensasService implements ObservadorRondas, Guardable {
                 billetera.depositar(porNivel);
                 novedades.add(novedad("multiplicador", "monto", porNivel, "centesimas", multiplicador));
             }
+            bonoMesa("maestria", ganancia, maestria.applyAsInt(e.juegoId()));
+            if (bonoMesa("festival", ganancia, festival.applyAsInt(e.juegoId()))) festivalesGanados++;
             mejorRacha = Math.max(mejorRacha, racha);
             int porcentaje = porcentajeRacha(racha);
             long bono = Math.min(BONO_RACHA_MAXIMO, ganancia * porcentaje / 100);
@@ -119,24 +136,24 @@ public class RecompensasService implements ObservadorRondas, Guardable {
                 billetera.depositar(bono);
                 novedades.add(novedad("racha", "monto", bono, "racha", racha, "porcentaje", porcentaje));
             }
-            if (fiebreActiva()) {        // premio doble: se regala otra vez lo ganado, hasta el tope
-                long extra = Math.min(ganancia, FIEBRE_TOPE_POR_NIVEL * nivel - fiebreDado);
+            if (fiebreActiva()) {        // premio multiplicado (×2 sin mejoras), con un tope por fiebre
+                long extra = Math.min(ganancia * (fiebreMultiplicador() - 100) / 100, fiebreTope() - fiebreDado);
                 if (extra > 0) {
                     fiebreDado += extra;
                     billetera.depositar(extra);
-                    novedades.add(novedad("fiebre", "monto", extra));
+                    novedades.add(novedad("fiebre", "monto", extra, "centesimas", fiebreMultiplicador()));
                 }
             }
-            dobleMonto = e.pagado() <= DOBLE_TOPE ? e.pagado() : 0;
+            dobleMonto = e.pagado() <= topeRiesgo() ? e.pagado() : 0;
             dobleVueltas = 0;
         } else {
-            if (ganancia < 0) racha = 0;
+            if (ganancia < 0) racha = mejora.applyAsInt(MejorasService.ESCUDO) > 0 ? racha / 2 : 0;
             dobleMonto = 0;
         }
 
         if (!fiebreActiva() && fiebreCarga < 100) {
-            fiebreCarga = Math.min(100, fiebreCarga + conAmuleto(TiendaService.AMULETO_FAROL, 50,
-                    FIEBRE_POR_RONDA + (ganancia > 0 ? FIEBRE_EXTRA_POR_GANAR : 0)));
+            int carga = conAmuleto(TiendaService.AMULETO_FAROL, 50, FIEBRE_POR_RONDA + (ganancia > 0 ? FIEBRE_EXTRA_POR_GANAR : 0));
+            fiebreCarga = Math.min(100, fiebreCarga + carga * (100 + 20 * mejora.applyAsInt(MejorasService.FIEBRE_CARGA)) / 100);
             if (fiebreCarga == 100) novedades.add(novedad("fiebreLista"));
         }
         if (jefeEspera > 0) jefeEspera--;
@@ -155,13 +172,29 @@ public class RecompensasService implements ObservadorRondas, Guardable {
             bote = BOTE_INICIAL;
         }
 
-        sumarExperiencia(conAmuleto(TiendaService.AMULETO_GATO, 25,
-                (int) (Niveles.XP_POR_RONDA + (ganancia > 0 ? Niveles.XP_EXTRA_POR_GANAR : 0))));
+        int puntos = conAmuleto(TiendaService.AMULETO_GATO, 25,
+                (int) (Niveles.XP_POR_RONDA + (ganancia > 0 ? Niveles.XP_EXTRA_POR_GANAR : 0)));
+        sumarExperiencia(puntos * (100 + 10L * mejora.applyAsInt(MejorasService.EXPERIENCIA)) / 100);
 
         if (enRemontada && billetera.getSaldo() >= REMONTADA) {
             enRemontada = false;
             remontadas++;
         }
+    }
+
+    /** Paga un % de lo ganado y lo anota. Los extras se suman entre sí: ninguno multiplica a otro. */
+    private boolean bonoMesa(String tipo, long ganancia, int porcentaje) {
+        long monto = ganancia * porcentaje / 100;
+        if (monto <= 0) return false;
+        billetera.depositar(monto);
+        novedades.add(novedad(tipo, "monto", monto, "porcentaje", porcentaje));
+        return true;
+    }
+
+    /** Otro servicio cuenta algo al jugador; si trae "monto", se abona. */
+    public synchronized void avisar(Map<String, Object> novedad) {
+        if (novedad.get("monto") instanceof Long monto && monto > 0) billetera.depositar(monto);
+        novedades.add(novedad);
     }
 
     private void sumarExperiencia(long puntos) {
@@ -194,7 +227,8 @@ public class RecompensasService implements ObservadorRondas, Guardable {
                 "multiplicador", Niveles.multiplicador(nivel), "racha", racha, "mejorRacha", mejorRacha, "bonoRacha", porcentajeRacha(racha),
                 "cofres", cofres, "rondasCofre", rondasCofre, "rondasPorCofre", rondasPorCofre(), "bote", bote);
         d.put("limites", Niveles.limites());
-        d.put("doble", dobleMonto > 0 ? mapa("monto", dobleMonto, "vueltas", dobleVueltas, "maximo", DOBLES_MAXIMOS) : null);
+        d.put("doble", dobleMonto > 0 ? mapa("monto", dobleMonto, "vueltas", dobleVueltas, "maximo", DOBLES_MAXIMOS,
+                "triple", tieneTriple(), "red", porcentajeRed()) : null);
 
         LocalDate hoy = LocalDate.now(reloj);
         boolean disponible = !hoy.equals(ultimaRuleta);
@@ -203,8 +237,8 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         d.put("ruleta", mapa("disponible", disponible, "dia", disponible ? diaQueToca(hoy) : diasSeguidos,
                 "porcentaje", porcentajeDia(disponible ? diaQueToca(hoy) : diasSeguidos), "premios", premios));
 
-        d.put("fiebre", mapa("carga", fiebreCarga, "milisegundos", fiebreRestante(), "duracion", FIEBRE_DURACION.toMillis(),
-                "tope", FIEBRE_TOPE_POR_NIVEL * nivel, "dado", fiebreDado));
+        d.put("fiebre", mapa("carga", fiebreCarga, "milisegundos", fiebreRestante(), "duracion", fiebreDuracion().toMillis(),
+                "tope", fiebreTope(), "dado", fiebreDado, "centesimas", fiebreMultiplicador()));
         d.put("jefe", estadoJefe());
         d.put("rescate", mapa("disponible", puedeRescatar(), "limite", RESCATE_LIMITE));
         return d;
@@ -226,6 +260,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
                     "rareza", s.carta().rareza(), "nueva", s.nueva(), "devuelve", s.devuelve());
         }
         long monto = suerte < 60 ? 200 : suerte < 85 ? 500 : suerte < 97 ? 1_500 : 5_000;
+        monto = monto * new int[] {100, 125, 150, 200}[mejora.applyAsInt(MejorasService.COFRE)] / 100;
         billetera.depositar(monto);
         return mapa("tipo", "chelines", "monto", monto);
     }
@@ -233,6 +268,18 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     /* ---------- modo fiebre ---------- */
     private long fiebreRestante() {
         return fiebreHasta == null ? 0 : Math.max(0, Duration.between(reloj.instant(), fiebreHasta).toMillis());
+    }
+
+    private int fiebreMultiplicador() {
+        return FIEBRE_MULTIPLICADOR[mejora.applyAsInt(MejorasService.FIEBRE_MULTI)];
+    }
+
+    private Duration fiebreDuracion() {
+        return FIEBRE_DURACION.plusSeconds((long) FIEBRE_SEGUNDOS_POR_MEJORA * mejora.applyAsInt(MejorasService.FIEBRE_TIEMPO));
+    }
+
+    private long fiebreTope() {
+        return FIEBRE_TOPE_POR_NIVEL * nivel * (1 + mejora.applyAsInt(MejorasService.FIEBRE_TOPE));
     }
 
     private boolean fiebreActiva() {
@@ -244,7 +291,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         if (fiebreCarga < 100) throw new IllegalStateException("La barra de fiebre todavía no está llena.");
         fiebreCarga = 0;
         fiebreDado = 0;
-        fiebreHasta = reloj.instant().plus(FIEBRE_DURACION);
+        fiebreHasta = reloj.instant().plus(fiebreDuracion());
         return mapa("milisegundos", fiebreRestante());
     }
 
@@ -328,6 +375,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
                 "diasSeguidos", diasSeguidos, "enRemontada", enRemontada ? 1 : 0, "remontadas", remontadas,
                 "fiebreCarga", fiebreCarga, "fiebreHasta", fiebreActiva() ? fiebreHasta.toString() : "", "fiebreDado", fiebreDado,
                 "jefesVencidos", jefesVencidos, "jefeEspera", jefeEspera, "mascara", mascara,
+                "triplesGanados", triplesGanados, "festivalesGanados", festivalesGanados,
                 "duelo", duelo == null ? null : mapa("mios", duelo.mios, "suyos", duelo.suyos, "pista", duelo.pista));
     }
 
@@ -349,6 +397,8 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         fiebreDado = Datos.largo(d, "fiebreDado", 0);
         jefesVencidos = Datos.entero(d, "jefesVencidos", 0);
         jefeEspera = Datos.entero(d, "jefeEspera", 0);
+        triplesGanados = Datos.entero(d, "triplesGanados", 0);
+        festivalesGanados = Datos.entero(d, "festivalesGanados", 0);
         mascara = "";
         try { ponerMascara(Datos.texto(d, "mascara")); } catch (IllegalArgumentException e) { /* máscara desconocida */ }
         Map<String, Object> du = Datos.mapa(d.get("duelo"));
@@ -364,22 +414,64 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     public synchronized Map<String, Object> doblar(String color) {
         if (!"rojo".equals(color) && !"negro".equals(color)) throw new IllegalArgumentException("Elige rojo o negro.");
         if (dobleMonto <= 0) throw new IllegalStateException("No hay ningún premio para doblar.");
-        long monto = dobleMonto;
-        if (!billetera.puedePagar(monto)) {
-            dobleMonto = 0;
-            throw new IllegalStateException("Ya gastaste ese premio, no se puede doblar.");
-        }
-        billetera.retirar(monto);
+        long monto = retirarRiesgo();
         String salio = azar.siguienteEntero(2) == 0 ? "rojo" : "negro";
         boolean acerto = salio.equals(color);
         if (acerto) {
             billetera.depositar(monto * 2);
             dobleVueltas++;
-            dobleMonto = dobleVueltas >= DOBLES_MAXIMOS || monto * 2 > DOBLE_TOPE ? 0 : monto * 2;
+            dobleMonto = dobleVueltas >= DOBLES_MAXIMOS || monto * 2 > topeRiesgo() ? 0 : monto * 2;
         } else {
             dobleMonto = 0;
         }
-        return mapa("carta", salio, "acerto", acerto, "apostado", monto, "premio", acerto ? monto * 2 : 0L);
+        return mapa("carta", salio, "acerto", acerto, "apostado", monto, "premio", acerto ? monto * 2 : 0L,
+                "recupera", acerto ? 0L : tenderRed(monto));
+    }
+
+    private long topeRiesgo() {
+        return TOPES_RIESGO[mejora.applyAsInt(MejorasService.MESA_ALTA)];
+    }
+
+    private long retirarRiesgo() {
+        long monto = dobleMonto;
+        if (!billetera.puedePagar(monto)) {
+            dobleMonto = 0;
+            throw new IllegalStateException("Ya gastaste ese premio, no se puede arriesgar.");
+        }
+        billetera.retirar(monto);
+        return monto;
+    }
+
+    private int porcentajeRed() {
+        return 10 * mejora.applyAsInt(MejorasService.RED);
+    }
+
+    private long tenderRed(long perdido) {
+        long vuelve = Math.min(RED_MAXIMO, perdido * porcentajeRed() / 100);
+        if (vuelve > 0) billetera.depositar(vuelve);
+        return vuelve;
+    }
+
+    /* ---------- triple o nada ---------- */
+    private boolean tieneTriple() {
+        return mejora.applyAsInt(MejorasService.TRIPLE) > 0;
+    }
+
+    /** Tres cartas boca abajo y una premiada, que triplica. Gane o pierda, ya no se puede arriesgar más. */
+    public synchronized Map<String, Object> triplicar(int elegida) {
+        if (!tieneTriple()) throw new IllegalStateException("Desbloquea el triple o nada en el árbol de mejoras.");
+        if (elegida < 0 || elegida >= TRIPLE_CARTAS) throw new IllegalArgumentException("Elige una de las tres cartas.");
+        if (dobleMonto <= 0) throw new IllegalStateException("No hay ningún premio para triplicar.");
+        long monto = retirarRiesgo();
+        dobleMonto = 0;
+        int premiada = azar.siguienteEntero(TRIPLE_CARTAS);
+        boolean acerto = premiada == elegida;
+        if (acerto) {
+            billetera.depositar(monto * 3);
+            triplesGanados++;
+        }
+        return mapa("premiada", premiada, "acerto", acerto, "apostado", monto, "premio", acerto ? monto * 3 : 0L,
+                "recupera", acerto ? 0L : tenderRed(monto));
     }
 
     public synchronized void plantarDoble() {
@@ -430,6 +522,13 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         this.amuletos = amuletos;
     }
 
+    /** Enlaza el árbol de mejoras y los extras de cada mesa. Sin llamarlo, todo funciona sin ventajas. */
+    public void conectarProgreso(ToIntFunction<String> mejora, ToIntFunction<String> maestria, ToIntFunction<String> festival) {
+        this.mejora = mejora;
+        this.maestria = maestria;
+        this.festival = festival;
+    }
+
     private int conAmuleto(String id, int porcentaje, int base) {
         return amuletos.test(id) ? base + base * porcentaje / 100 : base;
     }
@@ -442,6 +541,8 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     public synchronized long mejorRacha() { return mejorRacha; }
     public synchronized long jefesVencidos() { return jefesVencidos; }
     public synchronized long remontadas() { return remontadas; }
+    public synchronized long triplesGanados() { return triplesGanados; }
+    public synchronized long festivalesGanados() { return festivalesGanados; }
 
     /* ---------- utilidades ---------- */
     private static int porcentajeRacha(int racha) {

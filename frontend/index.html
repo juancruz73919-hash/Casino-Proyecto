@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="apuestas.css">
   <link rel="stylesheet" href="almacen.css">
   <link rel="stylesheet" href="juegos.css">
+  <link rel="stylesheet" href="progreso.css">
 </head>
 <body>
   <p id="error" class="error" role="alert" hidden></p>
@@ -20,7 +21,7 @@
     <div id="portada-cartas" class="portada-cartas" aria-hidden="true"></div>
     <div class="portada-centro">
       <h1 class="portada-titulo">Casino Virtual</h1>
-      <p class="portada-texto">Ocho mesas y una baraja hanafuda por completar. Todo se juega con chelines virtuales, nunca con dinero real.</p>
+      <p class="portada-texto">Diez mesas, un árbol que mejorar y 72 cartas por reunir. Todo se juega con chelines virtuales, nunca con dinero real.</p>
       <div class="portada-botones">
         <button id="entrar" class="entrar" disabled>Entrar al casino</button>
         <button id="abrir-gacha" class="entrar gacha-boton" type="button" disabled>Abrir el gacha</button>
@@ -38,6 +39,8 @@
     <button id="inicio" class="marca" type="button">Casino Virtual</button>
     <div class="cuenta">
       <button id="gacha-barra" class="codigos-barra secundario" type="button">Gacha</button>
+      <button id="mejoras-barra" class="codigos-barra secundario" type="button">Mejoras</button>
+      <button id="maestrias-barra" class="codigos-barra secundario" type="button">Maestrías</button>
       <button id="logros-barra" class="codigos-barra secundario" type="button">Logros</button>
       <button id="tienda-barra" class="codigos-barra secundario" type="button">Tienda</button>
       <button id="codigos-barra" class="codigos-barra secundario" type="button">Códigos</button>
@@ -48,6 +51,7 @@
 
   <main id="principal" hidden>
     <div id="hud" class="hud" hidden></div>
+    <div id="festival" class="festival" hidden></div>
 
     <section id="lobby" hidden>
       <button id="cartel-gacha" class="cartel-gacha" type="button"></button>
@@ -56,6 +60,8 @@
     </section>
 
     <section id="gacha" class="gacha" hidden></section>
+    <section id="mejoras" hidden></section>
+    <section id="maestrias" hidden></section>
 
     <section id="mesa" hidden>
       <button id="volver" class="secundario" type="button">← Lobby</button>
@@ -83,6 +89,7 @@
 
   <script src="sonido.js"></script>
   <script src="hanafuda.js"></script>
+  <script src="cartas.js"></script>
   <script src="gacha.js"></script>
   <script src="recompensas.js"></script>
   <script src="jefe.js"></script>
@@ -92,6 +99,7 @@
   <script src="tienda.js"></script>
   <script src="torre.js"></script>
   <script src="pesca.js"></script>
+  <script src="progreso.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

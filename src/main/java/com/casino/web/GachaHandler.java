@@ -81,7 +81,7 @@ class GachaHandler implements HttpHandler {
             cartas.add(m);
         }
         Map<String, Object> probabilidades = new LinkedHashMap<>();
-        for (Rareza r : Rareza.values()) probabilidades.put(r.name(), r.peso());
+        for (Rareza r : Rareza.values()) probabilidades.put(r.name(), gacha.probabilidad(r));
 
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("saldo", saldo.getAsLong());
@@ -97,8 +97,8 @@ class GachaHandler implements HttpHandler {
     /** Por rareza: cada cuántas cartas está garantizada y cuántas faltan como mucho. */
     private Map<String, Object> piedad() {
         Map<String, Object> d = new LinkedHashMap<>();
-        d.put("SR", Map.of("cada", GachaService.GARANTIA_SR, "faltan", gacha.faltanParaSr(jugadorId)));
-        d.put("SSR", Map.of("cada", GachaService.GARANTIA_SSR, "faltan", gacha.faltanParaSsr(jugadorId)));
+        d.put("SR", Map.of("cada", gacha.garantiaSr(), "faltan", gacha.faltanParaSr(jugadorId)));
+        d.put("SSR", Map.of("cada", gacha.garantiaSsr(), "faltan", gacha.faltanParaSsr(jugadorId)));
         return d;
     }
 
@@ -125,6 +125,7 @@ class GachaHandler implements HttpHandler {
         m.put("id", c.id());
         m.put("nombre", c.nombre());
         m.put("rareza", c.rareza());
+        m.put("serie", c.serie());
         m.put("mes", c.mes());
         return m;
     }

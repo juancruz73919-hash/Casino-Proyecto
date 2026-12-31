@@ -5,7 +5,8 @@
     GET /api/gacha · POST /api/gacha/tirar · POST /api/gacha/equipar
 */
 const LUCES = ["grulla", "telon", "luna", "viajero", "fenix"];   // las cinco cartas SSR
-const gachaUI = { datos: null, ocupado: false, foco: null };
+const SERIES_ALBUM = { hanafuda: "Baraja hanafuda", espiritus: "Los espíritus", casino: "Noche de casino" };
+const gachaUI = { serie: "hanafuda", datos: null, ocupado: false, foco: null };
 
 function chelines(n) { return n.toLocaleString("es", MILES) + " " + unidad(n); }
 
@@ -70,14 +71,18 @@ function construirGacha() {
   texto.append(botones, mensaje, garantia);
   cartel.append(texto, arte);
 
-  const p = d.probabilidades;
-  const reglas = el("p", "gacha-reglas", "Probabilidades por carta: SSR " + p.SSR + " %, SR " + p.SR + " %, R " + p.R
-    + " %. Si una carta se repite, recuperas parte de lo pagado.");
+  const reglas = el("p", "gacha-reglas");
+  reglas.id = "gacha-reglas";
 
   const album = el("div", "album");
   album.id = "album";
   sala.append(cartel, reglas, album);
   refrescarGacha();
+}
+
+function textoReglas() {
+  const p = gachaUI.datos.probabilidades;
+  return "Hay " + gachaUI.datos.cartas.length + " cartas. Probabilidades: SSR " + p.SSR + " %, SR " + p.SR + " %, R " + p.R + " %. Si una carta se repite, recuperas parte de lo pagado.";
 }
 
 // Piedad: cuánto falta, como mucho, para una épica (SR) y para una especial (SSR) aseguradas
@@ -110,8 +115,24 @@ function refrescarGacha() {
   const cabecera = el("div", "album-cabecera");
   cabecera.append(el("h2", null, "Tu álbum"), el("p", null, tengo === d.cartas.length ? "¡Completo! " + tengo + " cartas" : tengo + " de " + d.cartas.length + " cartas"));
   const rejilla = el("div", "album-rejilla");
-  d.cartas.forEach((c) => rejilla.appendChild(fichaAlbum(c)));
-  $("album").replaceChildren(cabecera, rejilla);
+  d.cartas.filter((c) => c.serie === gachaUI.serie).forEach((c) => rejilla.appendChild(fichaAlbum(c)));
+  const series = el("div", "album-series");
+  Object.entries(SERIES_ALBUM).forEach(([id, nombre]) => {
+    const suyas = d.cartas.filter((c) => c.serie === id);
+    const b = el("button", null, nombre + ": " + suyas.filter((c) => c.cantidad > 0).length + " de " + suyas.length);
+    b.type = "button";
+    b.dataset.serie = id;
+    b.setAttribute("aria-pressed", String(id === gachaUI.serie));
+    b.addEventListener("click", () => {
+      gachaUI.serie = id;
+      sonar("tic");
+      refrescarGacha();
+      document.querySelector('.album-series [data-serie="' + id + '"]').focus({ preventScroll: true });
+    });
+    series.appendChild(b);
+  });
+  $("album").replaceChildren(cabecera, series, rejilla);
+  $("gacha-reglas").textContent = textoReglas();
 }
 
 function fichaAlbum(c) {
@@ -330,6 +351,7 @@ function refrescarCartel() {
 
 async function abrirGacha() {
   irA("gacha");
+  api("/api/gacha").then((d) => { if (!gachaUI.ocupado) { gachaUI.datos = d; refrescarGacha(); } }).catch(() => {});   // el árbol puede haber cambiado la piedad
   mensajeGacha("");
 }
 

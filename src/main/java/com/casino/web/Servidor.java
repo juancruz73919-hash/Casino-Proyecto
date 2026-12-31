@@ -5,6 +5,7 @@ import com.casino.codigos.CanjeadorCodigos;
 import com.casino.codigos.CodigosHandler;
 import com.casino.config.ConfiguracionCasino;
 import com.casino.eventos.EventosCasino;
+import com.casino.festival.FestivalService;
 import com.casino.gacha.GachaService;
 import com.casino.guardado.Datos;
 import com.casino.guardado.Guardable;
@@ -13,6 +14,8 @@ import com.casino.juegos.JuegosDisponibles;
 import com.casino.juegos.RegistroJuegos;
 import com.casino.juegos.pesca.AcuarioService;
 import com.casino.logros.LogrosService;
+import com.casino.maestrias.MaestriasService;
+import com.casino.mejoras.MejorasService;
 import com.casino.misiones.MisionesService;
 import com.casino.modelo.Jugador;
 import com.casino.modelo.Rol;
@@ -32,6 +35,7 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -86,20 +90,37 @@ public class Servidor {
                 recompensas::regalarCofre, new GeneradorReal(), Clock.systemDefaultZone());
         eventos.registrar(misiones);
 
-        LogrosService logros = new LogrosService(Map.of(
-                "nivel", recompensas::nivel,
-                "racha", recompensas::mejorRacha,
-                "jefes", recompensas::jefesVencidos,
-                "remontadas", recompensas::remontadas,
-                "compras", () -> tienda.cuantosTiene(TiendaService.JUGADOR_UNICO),
-                "cartas", gacha::cartasDistintas,
-                "peces", acuario::especies));
+        // Árbol de mejoras, maestría de cada mesa y festivales
+        String jugadorId = String.valueOf(jugador.getId());
+        MejorasService mejoras = new MejorasService(jugador.getBilletera()::getSaldo, monto -> jugador.getBilletera().retirar(monto));
+        gacha.conectarMejoras(mejoras::nivel);
+        Map<String, String> mesas = new LinkedHashMap<>();
+        registro.catalogo().forEach(j -> mesas.put(j.id(), j.nombre()));
+        FestivalService festival = new FestivalService(List.copyOf(mesas.keySet()), new GeneradorReal(), Clock.systemDefaultZone(), mejoras::nivel);
+
+        MaestriasService[] maestrias = new MaestriasService[1];   // los logros la consultan y ella lee las victorias de los logros
+        LogrosService logros = new LogrosService(Map.ofEntries(
+                Map.entry("nivel", recompensas::nivel),
+                Map.entry("racha", recompensas::mejorRacha),
+                Map.entry("jefes", recompensas::jefesVencidos),
+                Map.entry("remontadas", recompensas::remontadas),
+                Map.entry("triples", recompensas::triplesGanados),
+                Map.entry("festivales", recompensas::festivalesGanados),
+                Map.entry("compras", () -> tienda.cuantosTiene(TiendaService.JUGADOR_UNICO)),
+                Map.entry("cartas", gacha::cartasDistintas),
+                Map.entry("hanafuda", () -> gacha.cartasDe("hanafuda")),
+                Map.entry("peces", acuario::especies),
+                Map.entry("mejoras", mejoras::compradas),
+                Map.entry("maestria", () -> maestrias[0].mejorNivel())));
+        maestrias[0] = new MaestriasService(jugadorId, mesas, mejoras::nivel, juego -> logros.victorias(jugadorId, juego), recompensas::avisar);
+        recompensas.conectarProgreso(mejoras::nivel, maestrias[0]::porcentaje, festival::porcentaje);
+        eventos.registrar(maestrias[0]);        // después de recompensas: la partida paga con la maestría que ya tenías
         eventos.registrar(logros);
 
         // Tres ranuras de guardado, en la carpeta partidas/ junto a frontend/
         Path partidas = frontend.toAbsolutePath().normalize().resolveSibling("partidas");
         GuardadoService guardado = new GuardadoService(partidas,
-                List.of(guardarSaldo(jugador, servicio), recompensas, misiones, logros, tienda, gacha, acuario, codigos), servicio::cancelarRondas);
+                List.of(guardarSaldo(jugador, servicio), recompensas, misiones, logros, maestrias[0], mejoras, festival, tienda, gacha, acuario, codigos), servicio::cancelarRondas);
 
         HttpServer http = reservarPuerto(puerto, partidas);
         InstanciaUnica.apuntar(partidas);
@@ -109,7 +130,9 @@ public class Servidor {
         http.createContext("/api/tienda", conGuardado(guardado, new TiendaHandler(tienda, () -> jugador.getBilletera().getSaldo())));
         http.createContext("/api/logros", conGuardado(guardado, new LogrosHandler(logros, String.valueOf(jugador.getId()))));
         http.createContext("/api/gacha", conGuardado(guardado, new GachaHandler(gacha, String.valueOf(jugador.getId()), () -> jugador.getBilletera().getSaldo())));
-        http.createContext("/api/recompensas", conGuardado(guardado, new RecompensasHandler(recompensas)));
+        http.createContext("/api/recompensas", conGuardado(guardado, new RecompensasHandler(recompensas, festival, mejoras)));
+        http.createContext("/api/mejoras", conGuardado(guardado, new ProgresoHandler(mejoras, maestrias[0])));
+        http.createContext("/api/maestrias", conGuardado(guardado, new ProgresoHandler(mejoras, maestrias[0])));
         http.createContext("/api/misiones", conGuardado(guardado, new MisionesHandler(misiones)));
         http.createContext("/api/acuario", conGuardado(guardado, new AcuarioHandler(acuario)));
         http.createContext("/api/partidas", conGuardado(guardado, new PartidasHandler(guardado)));

@@ -1,5 +1,7 @@
 package com.casino.web;
 
+import com.casino.festival.FestivalService;
+import com.casino.mejoras.MejorasService;
 import com.casino.recompensas.RecompensasService;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -11,10 +13,11 @@ import java.util.Map;
 
 /**
  * Rutas de las recompensas:
- *   GET  /api/recompensas            nivel, racha, cofres, bote, ruleta, rescate y doble o nada
+ *   GET  /api/recompensas            nivel, racha, cofres, bote, ruleta, rescate, doble o nada y festival
  *   POST /api/recompensas/novedades  lo que pasó desde la última vez
  *   POST /api/recompensas/cofre | ruleta | rescate
  *   POST /api/recompensas/doble      {"color":"rojo"|"negro"}
+ *   POST /api/recompensas/triple     {"carta":0|1|2}, si se desbloqueó en el árbol
  *   POST /api/recompensas/fiebre     enciende el modo fiebre
  *   POST /api/recompensas/jefe | jefe/jugar {"sena":"zorro"} | mascara {"mascara":"roja"}
  *   POST /api/recompensas/plantar    quedarse con el premio
@@ -22,9 +25,20 @@ import java.util.Map;
 class RecompensasHandler implements HttpHandler {
     private static final int MAX_CUERPO = 4096;
     private final RecompensasService recompensas;
+    private final FestivalService festival;
+    private final MejorasService mejoras;
 
-    RecompensasHandler(RecompensasService recompensas) {
+    RecompensasHandler(RecompensasService recompensas, FestivalService festival, MejorasService mejoras) {
         this.recompensas = recompensas;
+        this.festival = festival;
+        this.mejoras = mejoras;
+    }
+
+    private Map<String, Object> estado() {
+        Map<String, Object> d = recompensas.estado();
+        d.put("festival", festival.estado());
+        d.put("mejorables", mejoras.alcanzables());
+        return d;
     }
 
     @Override
@@ -33,7 +47,7 @@ class RecompensasHandler implements HttpHandler {
             String ruta = ex.getRequestURI().getPath().replaceAll("/+$", "").substring("/api/recompensas".length());
             if (ruta.isEmpty()) {
                 if (!"GET".equals(ex.getRequestMethod())) responder(ex, 405, Map.of("error", "Usa GET."));
-                else responder(ex, 200, recompensas.estado());
+                else responder(ex, 200, estado());
                 return;
             }
             if (!"POST".equals(ex.getRequestMethod())) {
@@ -52,6 +66,7 @@ class RecompensasHandler implements HttpHandler {
                 case "/ruleta" -> responder(ex, 200, recompensas.girarDiaria());
                 case "/rescate" -> responder(ex, 200, recompensas.rescatar());
                 case "/doble" -> responder(ex, 200, recompensas.doblar(texto(cuerpo, "color")));
+                case "/triple" -> responder(ex, 200, recompensas.triplicar(cuerpo instanceof Map<?, ?> m && m.get("carta") instanceof Long n && n >= 0 && n < 3 ? n.intValue() : -1));
                 case "/fiebre" -> responder(ex, 200, recompensas.encenderFiebre());
                 case "/jefe" -> responder(ex, 200, recompensas.retarJefe());
                 case "/jefe/jugar" -> responder(ex, 200, recompensas.jugarJefe(texto(cuerpo, "sena")));

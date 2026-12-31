@@ -3,6 +3,7 @@ package com.casino.gacha;
 import com.casino.aleatorio.GeneradorAleatorio;
 import com.casino.guardado.Datos;
 import com.casino.guardado.Guardable;
+import com.casino.mejoras.MejorasService;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -10,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongConsumer;
+import java.util.function.ToIntFunction;
 
 /**
  * El gacha: pagas chelines y te salen cartas hanafuda al azar para tu álbum.
@@ -17,10 +19,10 @@ import java.util.function.LongConsumer;
  * IllegalStateException si no alcanza el saldo) y para abonar.
  *
  * Reglas:
- *  - Probabilidades: las de {@link Rareza} (R 80%, SR 17%, SSR 3%).
+ *  - Probabilidades: las de {@link Rareza} (R 80%, SR 17%, SSR 3%). La mejora Buena estrella pasa puntos de R a SSR.
  *  - Piedad: como mucho cada GARANTIA_SR cartas sale una épica (SR) o mejor, y cada GARANTIA_SSR
  *    una especial (SSR). Los contadores se guardan y vuelven a cero al salir esa rareza, con o sin
- *    ayuda. Por eso una tirada de 10 siempre trae al menos una SR.
+ *    ayuda. Por eso una tirada de 10 siempre trae al menos una SR. El árbol de mejoras acorta las dos.
  *  - Una carta repetida devuelve parte de lo pagado, según su rareza.
  *
  * El álbum se guarda en la partida (de un solo jugador).
@@ -30,30 +32,6 @@ public class GachaService implements Guardable {
     public static final long PRECIO_DIEZ = 2_700;
     public static final int GARANTIA_SR = 10;
     public static final int GARANTIA_SSR = 40;
-
-    /** Para añadir una carta: una línea aquí y su dibujo en HANAFUDA (hanafuda.js). */
-    private static final List<CartaGacha> CATALOGO = List.of(
-            // Las cinco luces: las cartas más valiosas de la baraja hanafuda
-            new CartaGacha("grulla", "Grulla y sol", Rareza.SSR, "Enero, pino"),
-            new CartaGacha("telon", "Telón de cerezos", Rareza.SSR, "Marzo, cerezo"),
-            new CartaGacha("luna", "Luna llena", Rareza.SSR, "Agosto, susuki"),
-            new CartaGacha("viajero", "Viajero de la lluvia", Rareza.SSR, "Noviembre, sauce"),
-            new CartaGacha("fenix", "Fénix", Rareza.SSR, "Diciembre, paulonia"),
-            // Cartas con animales y objetos
-            new CartaGacha("ruisenor", "Ruiseñor", Rareza.SR, "Febrero, ciruelo"),
-            new CartaGacha("puente", "Puente de ocho tablas", Rareza.SR, "Mayo, iris"),
-            new CartaGacha("mariposas", "Mariposas", Rareza.SR, "Junio, peonía"),
-            new CartaGacha("gansos", "Gansos salvajes", Rareza.SR, "Agosto, susuki"),
-            new CartaGacha("sake", "Copa de sake", Rareza.SR, "Septiembre, crisantemo"),
-            // Flores y cintas
-            new CartaGacha("pino", "Pino", Rareza.R, "Enero"),
-            new CartaGacha("ciruelo", "Ciruelo", Rareza.R, "Febrero"),
-            new CartaGacha("cerezo", "Cerezo", Rareza.R, "Marzo"),
-            new CartaGacha("glicinia", "Glicinia", Rareza.R, "Abril"),
-            new CartaGacha("susuki", "Susuki", Rareza.R, "Agosto"),
-            new CartaGacha("arce", "Arce", Rareza.R, "Octubre"),
-            new CartaGacha("sauce", "Sauce", Rareza.R, "Noviembre"),
-            new CartaGacha("paulonia", "Paulonia", Rareza.R, "Diciembre"));
 
     /**
      * Una carta recién salida. nueva = no la tenías; si no, devuelve = chelines recuperados.
@@ -75,12 +53,32 @@ public class GachaService implements Guardable {
     private final LongConsumer cobrador;
     private final LongConsumer abonador;
     private final Map<String, Album> albumes = new HashMap<>();
+    private ToIntFunction<String> mejora = (id) -> 0;        // nivel de cada mejora del árbol
 
     public GachaService(String jugadorId, GeneradorAleatorio generador, LongConsumer cobrador, LongConsumer abonador) {
         this.jugadorId = jugadorId;
         this.generador = generador;
         this.cobrador = cobrador;
         this.abonador = abonador;
+    }
+
+    public void conectarMejoras(ToIntFunction<String> mejora) {
+        this.mejora = mejora;
+    }
+
+    /** Cada cuántas cartas, como mucho, sale una SR o mejor (con las mejoras compradas). */
+    public int garantiaSr() {
+        return GARANTIA_SR - mejora.applyAsInt(MejorasService.PIEDAD_SR);
+    }
+
+    public int garantiaSsr() {
+        return GARANTIA_SSR - 5 * mejora.applyAsInt(MejorasService.PIEDAD_SSR);
+    }
+
+    /** Probabilidad de cada rareza, en %. */
+    public int probabilidad(Rareza r) {
+        int estrella = mejora.applyAsInt(MejorasService.SUERTE);
+        return r == Rareza.SSR ? r.peso() + estrella : r == Rareza.R ? r.peso() - estrella : r.peso();
     }
 
     @Override
@@ -101,7 +99,7 @@ public class GachaService implements Guardable {
     public synchronized void importar(Map<String, Object> datos) {
         Album a = new Album();
         Map<String, Object> cantidades = Datos.mapa(datos.get("cantidades"));
-        for (CartaGacha c : CATALOGO) {
+        for (CartaGacha c : CatalogoCartas.TODAS) {
             int n = Datos.entero(cantidades, c.id(), 0);
             if (n > 0) a.cantidades.put(c.id(), n);
         }
@@ -117,8 +115,12 @@ public class GachaService implements Guardable {
         return album(jugadorId).cantidades.size();
     }
 
+    public synchronized long cartasDe(String serie) {
+        return CatalogoCartas.TODAS.stream().filter(c -> c.serie().equals(serie) && album(jugadorId).cantidades.containsKey(c.id())).count();
+    }
+
     public List<CartaGacha> catalogo() {
-        return CATALOGO;
+        return CatalogoCartas.TODAS;
     }
 
     public synchronized int cantidad(String jugadorId, String cartaId) {
@@ -131,12 +133,12 @@ public class GachaService implements Guardable {
 
     /** Cuántas tiradas faltan, como mucho, para una SSR segura. */
     public synchronized int faltanParaSsr(String jugadorId) {
-        return GARANTIA_SSR - album(jugadorId).sinSsr;
+        return Math.max(1, garantiaSsr() - album(jugadorId).sinSsr);
     }
 
     /** Cuántas cartas faltan, como mucho, para una SR o mejor. */
     public synchronized int faltanParaSr(String jugadorId) {
-        return GARANTIA_SR - album(jugadorId).sinSr;
+        return Math.max(1, garantiaSr() - album(jugadorId).sinSr);
     }
 
     public synchronized Tirada tirar(String jugadorId, int veces) {
@@ -178,9 +180,9 @@ public class GachaService implements Guardable {
     private Salida sacarCarta(Album album) {
         Rareza suerte = sortearRareza();
         Rareza rareza = suerte;
-        if (album.sinSsr >= GARANTIA_SSR - 1) {
+        if (album.sinSsr >= garantiaSsr() - 1) {
             rareza = Rareza.SSR;
-        } else if (album.sinSr >= GARANTIA_SR - 1 && suerte == Rareza.R) {
+        } else if (album.sinSr >= garantiaSr() - 1 && suerte == Rareza.R) {
             rareza = Rareza.SR;
         }
         album.sinSr = rareza == Rareza.R ? album.sinSr + 1 : 0;
@@ -201,13 +203,13 @@ public class GachaService implements Guardable {
 
     private Rareza sortearRareza() {
         int tirada = generador.siguienteEntero(100);
-        if (tirada < Rareza.SSR.peso()) return Rareza.SSR;
-        if (tirada < Rareza.SSR.peso() + Rareza.SR.peso()) return Rareza.SR;
+        if (tirada < probabilidad(Rareza.SSR)) return Rareza.SSR;
+        if (tirada < probabilidad(Rareza.SSR) + probabilidad(Rareza.SR)) return Rareza.SR;
         return Rareza.R;
     }
 
     private CartaGacha sortearCarta(Rareza rareza) {
-        List<CartaGacha> posibles = CATALOGO.stream().filter(c -> c.rareza() == rareza).toList();
+        List<CartaGacha> posibles = CatalogoCartas.TODAS.stream().filter(c -> c.rareza() == rareza).toList();
         return posibles.get(generador.siguienteEntero(posibles.size()));
     }
 

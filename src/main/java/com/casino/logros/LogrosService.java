@@ -58,7 +58,14 @@ public class LogrosService implements ObservadorRondas, Guardable {
             new Logro("nivel_10", "Alto rango", "Llega al nivel 10.", "nivel", 10, "niveles"),
             new Logro("zorro_1", "Más listo que el zorro", "Vence al zorro de la casa en su reto.", "jefes", 1, "zorros"),
             new Logro("almacen_5", "Cliente del almacén", "Compra 5 artículos en la tienda.", "compras", 5, "artículos"),
-            new Logro("album_18", "Baraja completa", "Reúne las 18 cartas del gacha hanafuda.", "cartas", 18, "cartas"));
+            new Logro("album_18", "Coleccionista", "Reúne 18 cartas distintas del gacha.", "cartas", 18, "cartas"),
+            new Logro("album_48", "Baraja completa", "Reúne las 48 cartas de los doce meses.", "hanafuda", 48, "cartas"),
+            new Logro("album_72", "Álbum lleno", "Reúne las 72 cartas del gacha.", "cartas", 72, "cartas"),
+            // progreso
+            new Logro("arbol_10", "Jardinero", "Compra 10 mejoras en el árbol.", "mejoras", 10, "mejoras"),
+            new Logro("maestro_1", "Maestro de la mesa", "Llega a maestría 10 en cualquier mesa.", "maestria", 10, "niveles"),
+            new Logro("triple_1", "Todo al tres", "Gana un triple o nada.", "triples", 1, "triples"),
+            new Logro("festival_10", "Alma de fiesta", "Gana 10 partidas en mesas de festival.", "festivales", 10, "victorias"));
 
     /** Un logro con el progreso de un jugador. */
     public record Estado(Logro logro, long progreso, boolean desbloqueado, Instant cuando) {}
@@ -79,6 +86,11 @@ public class LogrosService implements ObservadorRondas, Guardable {
 
     public LogrosService(Map<String, LongSupplier> fuentes) {
         this.fuentes = Map.copyOf(fuentes);
+    }
+
+    public synchronized long victorias(String jugadorId, String juego) {
+        Contadores c = porJugador.get(jugadorId);
+        return c == null ? 0 : c.victorias.getOrDefault(juego, 0L);
     }
 
     public List<Logro> catalogo() {

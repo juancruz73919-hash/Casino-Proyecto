@@ -1606,6 +1606,12 @@ const EMBLEMAS = {
   acuario_9: { d: "M16 41Q30 22 50 34L62 24Q59 41 63 57L50 47Q30 59 16 41ZM27 37A2.6 2.6 0 1 0 27.010 37Z", hueco: true },
   almacen_5: { d: "M22 32H58L61 62H19Z", linea: "M31 36V27Q31 18 40 18Q49 18 49 27V36" },
   album_18: { cartas: true },
+  album_48: { texto: "48", tam: 28, linea: "M24 58H56" },
+  album_72: { texto: "72", tam: 28, linea: "M24 57L32 62L40 57L48 62L56 57" },
+  arbol_10: { d: "M40 14A9 9 0 0 1 49 22A9 9 0 0 1 58 33A9 9 0 0 1 50 45H45L44 52Q45 59 52 63H28Q35 59 36 52L35 45H30A9 9 0 0 1 22 33A9 9 0 0 1 31 22A9 9 0 0 1 40 14Z" },
+  maestro_1: { d: "M40 16L47 22L56 21L58 30L65 36L60 44L60 53L51 55L45 62L40 57L35 62L29 55L20 53L20 44L15 36L22 30L24 21L33 22ZM40 29A10 10 0 1 0 40.010 29Z", hueco: true },
+  triple_1: { texto: "×3", tam: 28 },
+  festival_10: { d: "M32 18H48V22H32ZM32 23H48C60 29 61 47 48 53H32C19 47 20 29 32 23ZM32 54H48V58H32ZM38.500 58H41.500V66H38.500Z" },
 };
 function dibujarEmblema(s, add, oro, e) {
   add(s, "circle", { cx: 40, cy: 40, r: 35, fill: "#6c1029", stroke: oro, "stroke-width": 4 });
@@ -1858,6 +1864,7 @@ function irA(pantalla) {
   ["codigos-barra", "tienda-barra", "logros-barra", "gacha-barra"].forEach((id) => { if ($(id)) $(id).hidden = pantalla === "mesa"; });
   if ($("gacha-barra")) $("gacha-barra").textContent = pantalla === "gacha" ? "Mesas" : "Gacha";
   $("mesa").hidden = pantalla !== "mesa";
+  Progreso.alCambiar(pantalla);
   mostrarError("");
   window.scrollTo(0, 0);
 }
@@ -1917,6 +1924,7 @@ function abrirJuego(juego, jugador) {
   irA("mesa");
   if ($("crupier")) $("crupier").hidden = !CON_CRUPIER.has(juego.id);
   $("titulo").textContent = juego.nombre;
+  Progreso.vestirMesa(juego);
   $("tablero").replaceChildren();
   $("acciones").replaceChildren();
   $("resultado").hidden = true;
@@ -1953,6 +1961,7 @@ async function iniciar() {
     juegos.forEach((j) => {
       const b = el("button", "tarjeta");
       b.type = "button";
+      b.dataset.juego = j.id;
       b.appendChild(arteJuego(j.id));
       b.appendChild(el("span", "nombre", j.nombre));
       b.appendChild(el("span", "descripcion", DESCRIPCIONES[j.id] || "Prueba tu suerte en esta mesa."));
@@ -1963,6 +1972,7 @@ async function iniciar() {
     prepararApuesta();
     Misiones.refrescar(false);
     api("/api/tienda").then((d) => vestirArticulos(d.articulos)).catch(() => {});   // lo comprado que llevas puesto
+    await Progreso.iniciar();
     await Recompensas.iniciar(jugador);        // nivel, límite de apuesta, cofre y bote
     $("abrir-partidas").addEventListener("click", Partidas.abrir);
     Partidas.refrescar();
@@ -1980,7 +1990,7 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v17 · piedad y multiplicador";
+const VERSION_FRONTEND = "v18 · árbol";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();

@@ -242,6 +242,9 @@ function iconoJugada(id) {
   } else if (id === "pesca") {
     add("path", { d: "M3 25Q17 8 33 19L45 10Q41 25 45 40L33 31Q17 42 3 25z" });
     add("circle", { cx: 13, cy: 22, r: 2.3, class: "tinta" });
+  } else if (id === "raspa") {                    // un cartón a medio raspar
+    add("path", { d: "M8 8h32a3 3 0 0 1 3 3v6a4 4 0 0 0 0 8v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V25a4 4 0 0 0 0-8v-6a3 3 0 0 1 3-3z" });
+    add("path", { d: "M12 30l6-14 4 14 6-14 4 14 5-12", class: "linea trazo-tinta" });
   } else {                                        // carreras y cualquier juego nuevo: una herradura
     add("path", { d: "M13 40C4 20 12 7 24 7s20 13 11 33", class: "linea" });
   }
