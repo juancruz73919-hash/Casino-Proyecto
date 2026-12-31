@@ -7,6 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23c4203b'/%3E%3Ccircle cx='32' cy='27' r='17' fill='%23fff6df'/%3E%3Cpath d='M0 48C18 38 46 38 64 48V64H0Z' fill='%231c1524'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="estilos.css">
   <link rel="stylesheet" href="gacha.css">
+  <link rel="stylesheet" href="recompensas.css">
 </head>
 <body>
   <p id="error" class="error" role="alert" hidden></p>
@@ -42,6 +43,8 @@
   </header>
 
   <main id="principal" hidden>
+    <div id="hud" class="hud" hidden></div>
+
     <section id="lobby" hidden>
       <button id="cartel-gacha" class="cartel-gacha" type="button"></button>
       <h2 class="titulo-seccion">Elige tu mesa</h2>
@@ -70,6 +73,7 @@
   <script src="sonido.js"></script>
   <script src="hanafuda.js"></script>
   <script src="gacha.js"></script>
+  <script src="recompensas.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

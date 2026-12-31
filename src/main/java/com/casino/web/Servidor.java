@@ -10,6 +10,7 @@ import com.casino.juegos.RegistroJuegos;
 import com.casino.logros.LogrosService;
 import com.casino.modelo.Jugador;
 import com.casino.modelo.Rol;
+import com.casino.recompensas.RecompensasService;
 import com.casino.servicios.ApuestaService;
 import com.casino.tienda.TiendaService;
 import com.sun.net.httpserver.HttpServer;
@@ -20,6 +21,7 @@ import java.net.InetSocketAddress;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -53,6 +55,12 @@ public class Servidor {
                 monto -> jugador.getBilletera().retirar(monto),
                 monto -> jugador.getBilletera().depositar(monto));
 
+        // Niveles, racha, cofre, bote y premios gratis
+        RecompensasService recompensas = new RecompensasService(String.valueOf(jugador.getId()), jugador.getBilletera(),
+                gacha, new GeneradorReal(), Clock.systemDefaultZone());
+        eventos.registrar(recompensas);
+        servicio.limitarApuesta(recompensas::apuestaMaxima);
+
         HttpServer http;
         try {
             http = HttpServer.create(new InetSocketAddress("127.0.0.1", puerto), 0);
@@ -64,6 +72,7 @@ public class Servidor {
         http.createContext("/api/tienda", new TiendaHandler(tienda, () -> jugador.getBilletera().getSaldo()));
         http.createContext("/api/logros", new LogrosHandler(logros, String.valueOf(jugador.getId())));
         http.createContext("/api/gacha", new GachaHandler(gacha, String.valueOf(jugador.getId()), () -> jugador.getBilletera().getSaldo()));
+        http.createContext("/api/recompensas", new RecompensasHandler(recompensas));
         http.createContext("/", new ArchivosEstaticos(frontend));
         ExecutorService executor = Executors.newFixedThreadPool(8);
         http.setExecutor(executor);

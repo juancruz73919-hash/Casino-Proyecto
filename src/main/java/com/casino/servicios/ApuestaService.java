@@ -9,10 +9,12 @@ import com.casino.juegos.RegistroJuegos;
 import com.casino.modelo.Apuesta;
 import com.casino.modelo.Billetera;
 import com.casino.modelo.Jugador;
+import com.casino.modelo.Rol;
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 
 /**
  * Único punto que mueve dinero. Cada ronda tiene su propio juego (creado por el registro),
@@ -27,6 +29,8 @@ public class ApuestaService {
     private final EventosCasino eventos;
     private final Map<String, Ronda> rondasActivas = new ConcurrentHashMap<>();
 
+    private volatile LongSupplier limite = () -> Long.MAX_VALUE;   // apuesta máxima según el nivel
+
     public ApuestaService(RegistroJuegos registro) {
         this(registro, new EventosCasino());   // sin nadie escuchando
     }
@@ -36,8 +40,16 @@ public class ApuestaService {
         this.eventos = eventos;
     }
 
+    public void limitarApuesta(LongSupplier limite) {
+        this.limite = limite;
+    }
+
     public EstadoRonda iniciarRonda(Jugador jugador, String juegoId, long monto) {
         Apuesta apuesta = new Apuesta(jugador, monto); // valida límites
+        long maximo = limite.getAsLong();
+        if (monto > maximo && jugador.getRol() != Rol.ADMIN) {
+            throw new IllegalArgumentException("Tu nivel permite apostar hasta " + maximo + ". Sube de nivel para apostar más.");
+        }
         Juego juego = registro.crear(juegoId);
         Billetera billetera = jugador.getBilletera();
 

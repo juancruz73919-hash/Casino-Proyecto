@@ -114,6 +114,25 @@ const Sonido = (() => {
 
   /* ---------- los efectos: (contexto, salida, instante, opciones) ---------- */
   const SONIDOS = {
+    // subida de nivel: escalera de campanas y un acorde final
+    nivel(c, o, t) {
+      [523, 659, 784, 1047].forEach((f, i) => tono(c, o, t + i * 0.11, { f, tipo: "triangle", dur: 0.3, vol: 0.22 }));
+      [1047, 1319, 1568].forEach((f) => tono(c, o, t + 0.5, { f, tipo: "triangle", dur: 0.9, vol: 0.13 }));
+    },
+    // la racha se enciende: un soplo que sube
+    racha(c, o, t) {
+      golpe(c, o, t, { f: 500, f2: 3500, q: 1, dur: 0.4, vol: 0.2 });
+      tono(c, o, t, { f: 330, f2: 990, tipo: "sawtooth", dur: 0.35, vol: 0.08 });
+    },
+    // un cofre que se abre
+    cofre(c, o, t) {
+      golpe(c, o, t, { tipo: "lowpass", f: 700, dur: 0.14, vol: 0.4 });
+      [880, 1175, 1760].forEach((f, i) => tono(c, o, t + 0.18 + i * 0.08, { f, dur: 0.5, vol: 0.14 }));
+    },
+    // redoble antes del último carrete
+    tension(c, o, t) {
+      for (let i = 0; i < 16; i++) tono(c, o, t + i * 0.13 * (1 + i * 0.012), { f: 140 + i * 14, tipo: "triangle", dur: 0.1, vol: 0.1 + i * 0.008 });
+    },
     // una ficha de cerámica que choca con otra
     ficha(c, o, t, op) {
       const v = op.suave ? 0.5 : 1;
@@ -332,8 +351,12 @@ const Sonido = (() => {
   const ESCALA = [440.0, 466.16, 587.33, 659.25, 698.46, 880.0];   // escala japonesa «in»: la, si♭, re, mi, fa
   const DURACION_COMPAS = 3.6;
   const planMusica = { reloj: null, proximo: 0, compas: 0 };
+  let fuerza = 0;                        // 0 normal, 1 y 2: con racha entran los tambores
 
   function programarCompas(c, t, n) {
+    for (let x = 0; fuerza && x < DURACION_COMPAS; x += fuerza > 1 ? 0.3 : 0.6) {
+      tono(c, busMusica, t + x, { f: 120, f2: 55, dur: 0.18, vol: 0.09 + 0.03 * fuerza, ataque: 0.004 });
+    }
     ACORDES[n % ACORDES.length].forEach((f) => {
       const osc = c.createOscillator();
       osc.type = "triangle";
@@ -416,6 +439,7 @@ const Sonido = (() => {
   }
 
   return {
+    intensidad(n) { fuerza = n; },
     tocar,
     motor,
     despertar,

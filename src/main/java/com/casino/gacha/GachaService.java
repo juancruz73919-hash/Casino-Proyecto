@@ -125,6 +125,20 @@ public class GachaService {
         return new Tirada(List.copyOf(cartas), costo, devuelto);
     }
 
+    /** Una carta de regalo (la dan los cofres). Cuenta para la garantía de SSR como cualquier otra. */
+    public synchronized Salida tirarGratis(String jugadorId) {
+        Album album = album(jugadorId);
+        Rareza rareza = sortearRareza(album);
+        album.sinSsr = rareza == Rareza.SSR ? 0 : album.sinSsr + 1;
+        CartaGacha carta = sortearCarta(rareza);
+        boolean nueva = album.cantidades.merge(carta.id(), 1, Integer::sum) == 1;
+        long devuelve = nueva ? 0 : rareza.devolucion();
+        if (devuelve > 0) {
+            abonador.accept(devuelve);
+        }
+        return new Salida(carta, nueva, devuelve);
+    }
+
     /** Usa una carta del álbum como dorso de la baraja. Con "" se vuelve al dorso normal. */
     public synchronized void equipar(String jugadorId, String cartaId) {
         if (!cartaId.isEmpty() && cantidad(jugadorId, cartaId) == 0) {

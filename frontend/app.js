@@ -256,6 +256,7 @@ function efectoFinalPila(res) {
   if (sesion.vistas.finalPila === sesion.rondaId) return;   // si se dibuja dos veces la misma ronda, solo suena una
   sesion.vistas.finalPila = sesion.rondaId;
   setTimeout(() => revisarLogros(true), 1200);   // tras el sonido del premio: ¿se desbloqueó algo?
+  Recompensas.trasRonda(res, sesion.apuesta || 0);
   clearTimeout(sesion.temporizadorPila);
   const pago = res.montoPago, apostado = sesion.apuesta || 0;
   const razon = apostado > 0 ? pago / apostado : 1;
@@ -686,8 +687,10 @@ function renderTragamonedas(e, cont) {
   }
   // El resultado real ya lo decidió el servidor: esto es solo la animación (Math.random es solo visual).
   return new Promise((resolver) => {
+    const casi = final[0] === final[1];         // solo hay suspenso si de verdad salieron dos iguales
     nodos.forEach((n, i) => {
-      const total = 16 + i * 7;                 // cuántos símbolos pasan antes de parar
+      const tension = casi && i === 2;
+      const total = 16 + i * 7 + (tension ? 14 : 0);   // cuántos símbolos pasan antes de parar
       const tira = el("div", "tira");
       for (let k = 0; k <= total; k++) {        // de arriba abajo: el final queda arriba y la tira baja
         const s = el("span", "simbolo");
@@ -695,11 +698,13 @@ function renderTragamonedas(e, cont) {
         tira.appendChild(s);
       }
       n.replaceChildren(tira);
-      const dur = 1100 + i * 550;
+      const dur = 1100 + i * 550 + (tension ? 2000 : 0);
+      if (tension) setTimeout(() => { n.classList.add("tension"); sonar("tension"); }, 1650);
       tira.animate([{ transform: "translateY(-" + (100 * total / (total + 1)) + "%)", filter: "blur(2px)" }, { filter: "blur(1.5px)", offset: 0.6 }, { transform: "translateY(0)", filter: "blur(0)" }],
         { duration: dur, easing: "cubic-bezier(.25, .55, .35, 1.02)" });
       setTimeout(() => {
         ponerSimbolo(n, final[i]);
+        n.classList.remove("tension");
         n.classList.add("para");
         sonar("parada");
         if (i === nodos.length - 1) { clearInterval(tictac); cerrar(); resolver(); }
@@ -1218,15 +1223,17 @@ function mostradorRaspa() {
     const fuera = !!j && (n.precio < j.apuestaMinima || n.precio > j.apuestaMaxima);
     if (fuera) {
       b.classList.add("inactivo");
-      b.appendChild(el("span", "boleto-aviso", "Fuera del límite de apuesta"));
+      b.appendChild(el("span", "boleto-aviso", "Sube de nivel para jugarlo"));
     }
     b.addEventListener("click", () => {
       if (!fuera) return comprarRaspa(n.precio);
-      mostrarError("El cartón " + n.nombre + " cuesta " + n.precio + " y la apuesta permitida va de " + j.apuestaMinima + " a " + j.apuestaMaxima + ".");
+      mostrarError("El cartón " + n.nombre + " cuesta " + n.precio + " y tu nivel permite apostar hasta " + j.apuestaMaxima + ".");
     });
     fila.appendChild(b);
   });
   caja.appendChild(fila);
+  const gratis = Recompensas.botonRescate();   // sin chelines: el cartón gratuito
+  if (gratis) caja.appendChild(gratis);
   return caja;
 }
 
@@ -1989,6 +1996,9 @@ function salirDePantalla() {                    // corta animaciones y esperas p
 
 function irA(pantalla) {
   salirDePantalla();
+  Recompensas.ocultarDoble();
+  $("hud").hidden = pantalla !== "lobby" && pantalla !== "mesa";
+  if (!$("hud").hidden) Recompensas.refrescar();
   $("portada").hidden = pantalla !== "portada";
   $("barra").hidden = pantalla === "portada";
   $("principal").hidden = pantalla === "portada";
@@ -2010,6 +2020,7 @@ async function dibujarRonda(r) {
   }
   sesion.rondaId = r.rondaId;
   const e = r.estado;
+  Recompensas.ocultarDoble();
 
   $("tablero").replaceChildren();
   $("acciones").replaceChildren();
@@ -2020,7 +2031,7 @@ async function dibujarRonda(r) {
   if (espera) await espera;                    // si el juego anima, esperamos antes de mostrar el resultado
   if (turno !== sesion.turno) {                // te fuiste a otra pantalla mientras giraba: solo se actualiza lo tuyo
     ponerSaldo(r.saldo);
-    if (e.terminada) revisarLogros(true);
+    if (e.terminada) { revisarLogros(true); Recompensas.refrescar(); }
     return;
   }
 
@@ -2112,6 +2123,7 @@ async function iniciar() {
       $("juegos").appendChild(b);
     });
 
+    await Recompensas.iniciar(jugador);        // nivel, límite de apuesta, cofre y bote
     prepararGacha();
     revisarLogros(false);                       // lee los logros ya conseguidos, sin avisar
     $("entrar").disabled = false;               // la portada solo deja entrar cuando el servidor respondió
@@ -2144,7 +2156,7 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v11 · gacha";
+const VERSION_FRONTEND = "v12 · niveles y rachas";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();
