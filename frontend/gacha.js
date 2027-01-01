@@ -14,6 +14,8 @@ function chelines(n) { return n.toLocaleString("es", MILES) + " " + unidad(n); }
 function cartaHanafuda(id, rareza) {
   const c = el("div", "hf " + rareza.toLowerCase());
   c.appendChild(dibujarHanafuda(id));
+  if (rareza !== "R") c.appendChild(el("i", "hf-lamina"));   // el brillo metálico de las épicas y especiales
+  c.appendChild(el("i", "hf-reflejo"));
   return c;
 }
 
@@ -147,9 +149,8 @@ function fichaAlbum(c) {
   if (c.cantidad > 1) b.appendChild(el("span", "album-cantidad", "×" + c.cantidad));
   b.append(el("strong", null, la ? c.nombre : "Sin descubrir"), el("small", null, enUso ? "En uso" : la ? c.mes : ""));
   if (la) {
-    b.title = enUso ? "Volver al dorso normal" : "Usar como dorso en el blackjack";
-    b.setAttribute("aria-pressed", String(enUso));
-    b.addEventListener("click", () => equiparCarta(enUso ? "" : c.id));
+    b.title = "Ver en grande";
+    b.addEventListener("click", () => abrirVitrina(c.id));
   }
   return b;
 }
@@ -160,9 +161,6 @@ async function equiparCarta(id) {
     gachaUI.datos.equipada = r.equipada;
     sonar("carta");
     refrescarGacha();
-    const b = document.querySelector('.album-carta[data-id="' + (id || gachaUI.foco) + '"]');
-    if (b) b.focus({ preventScroll: true });
-    gachaUI.foco = id;
     mensajeGacha(id ? "Este será el dorso de tus cartas en el blackjack." : "Vuelves al dorso normal.");
   } catch (e) { mensajeGacha(e.message, true); }
 }
@@ -335,18 +333,97 @@ async function mostrarLuz(capa, c, esperar) {
   gachaUI.enLuz = false;
 }
 
-/* ---------- Accesos: portada, barra y cartel del lobby ---------- */
+/* ---------- La vitrina: una carta en grande, que se inclina y brilla con el mouse o el dedo ---------- */
+function abrirVitrina(id) {
+  const mias = gachaUI.datos.cartas.filter((c) => c.cantidad > 0);
+  let k = Math.max(0, mias.findIndex((c) => c.id === id));
+  const capa = el("div", "vitrina");
+  capa.id = "vitrina";
+  capa.setAttribute("role", "dialog");
+  capa.setAttribute("aria-modal", "true");
+  capa.setAttribute("aria-label", "Carta ampliada");
+  const marco = el("div", "vitrina-carta"), datos = el("div", "vitrina-datos");
+  const flecha = (texto, nombre, paso) => {
+    const b = el("button", "vitrina-flecha " + (paso < 0 ? "antes" : "luego"), texto);
+    b.type = "button";
+    b.setAttribute("aria-label", nombre);
+    b.addEventListener("click", () => pasar(paso));
+    b.hidden = mias.length < 2;
+    return b;
+  };
+  const pintar = (lado) => {
+    const c = mias[k], enUso = gachaUI.datos.equipada === c.id;
+    const carta = cartaHanafuda(c.id, c.rareza);
+    marco.replaceChildren(carta);
+    if (!reducir) carta.animate([{ transform: "rotateY(" + lado * 70 + "deg) scale(.8)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.2, .9, .3, 1.1)" });
+    const usar = el("button", enUso ? "secundario" : "", enUso ? "Quitar del blackjack" : "Usar como dorso en el blackjack");
+    usar.type = "button";
+    usar.id = "vitrina-usar";
+    usar.addEventListener("click", async () => { await equiparCarta(enUso ? "" : c.id); pintar(0); $("vitrina-usar").focus(); });
+    const cerrarB = el("button", "secundario", "Cerrar");
+    cerrarB.type = "button";
+    cerrarB.addEventListener("click", cerrar);
+    const botones = el("div", "vitrina-botones");
+    botones.append(usar, cerrarB);
+    datos.replaceChildren(el("span", "vitrina-rareza " + c.rareza.toLowerCase(), { R: "Común (R)", SR: "Épica (SR)", SSR: "Especial (SSR)" }[c.rareza]), el("h2", null, c.nombre), el("p", null, c.mes + ". " + (c.cantidad === 1 ? "Tienes una." : "Tienes " + c.cantidad + ".")), botones);
+  };
+  const pasar = (paso) => { k = (k + paso + mias.length) % mias.length; sonar("carta"); pintar(paso); };
+  const tecla = (ev) => {
+    if (ev.key === "Escape") return cerrar();
+    if (ev.key === "ArrowRight" && mias.length > 1) pasar(1);
+    if (ev.key === "ArrowLeft" && mias.length > 1) pasar(-1);
+    if (ev.key === "Tab") {                       // el foco no se escapa de la ventana
+      const f = [...capa.querySelectorAll("button:not([hidden])")], i = f.indexOf(document.activeElement);
+      ev.preventDefault();
+      f[(i + (ev.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    }
+  };
+  function cerrar() {
+    document.removeEventListener("keydown", tecla);
+    capa.remove();
+    document.body.classList.remove("sin-desplazar");
+    const b = document.querySelector('.album-carta[data-id="' + mias[k].id + '"]');
+    if (b) b.focus({ preventScroll: true });
+  }
+  capa.append(flecha("‹", "Carta anterior", -1), marco, datos, flecha("›", "Carta siguiente", 1));
+  capa.addEventListener("click", (ev) => { if (ev.target === capa) cerrar(); });
+  document.addEventListener("keydown", tecla);
+  document.body.appendChild(capa);
+  document.body.classList.add("sin-desplazar");
+  pintar(0);
+  sonar(mias[k].rareza === "R" ? "carta" : "brillo");
+  $("vitrina-usar").focus();
+}
+
+// La luz sobre las cartas: la posición del puntero decide la inclinación y por dónde pasa el reflejo
+function iluminarCartas() {
+  let actual = null;
+  const soltar = () => { if (actual) ["--gx", "--gy", "--mx", "--my", "--luz-on"].forEach((v) => actual.style.removeProperty(v)); actual = null; };
+  const mover = (ev) => {
+    const marco = ev.target.closest ? ev.target.closest(".album-carta:not(.falta), .vitrina-carta, .volteo.abierta, .gacha-abanico .hf, .luz .hf") : null;
+    const carta = marco && (marco.classList.contains("hf") ? marco : marco.querySelector(".hf"));
+    if (carta !== actual) soltar();
+    if (!carta || reducir) return;
+    actual = carta;
+    const r = marco.getBoundingClientRect(), x = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+    const fuerza = marco.classList.contains("vitrina-carta") ? 17 : 13;
+    carta.style.setProperty("--gy", ((x - 0.5) * 2 * fuerza).toFixed(1) + "deg");
+    carta.style.setProperty("--gx", ((0.5 - y) * 2 * fuerza).toFixed(1) + "deg");
+    carta.style.setProperty("--mx", (x * 100).toFixed(0) + "%");
+    carta.style.setProperty("--my", (y * 100).toFixed(0) + "%");
+    carta.style.setProperty("--luz-on", "1");
+  };
+  document.addEventListener("pointermove", mover, { passive: true });
+  document.addEventListener("pointerdown", mover, { passive: true });
+  document.addEventListener("pointerleave", soltar);
+}
+
+/* ---------- Accesos: portada, barra y el local de la calle ---------- */
 function refrescarCartel() {
-  const c = $("cartel-gacha");
-  const d = gachaUI.datos;
+  const c = $("cartel-gacha"), d = gachaUI.datos;
+  if (!c) return;
   const tengo = d.cartas.filter((x) => x.cantidad > 0).length;
-  const texto = el("span", "cartel-texto");
-  texto.append(el("strong", null, "Gacha hanafuda"),
-    el("span", null, tengo === 0 ? "Consigue tu primera carta por " + chelines(d.precioUna) + "." : "Llevas " + tengo + " de " + d.cartas.length + " cartas en tu álbum."));
-  const arte = el("span", "cartel-arte");
-  arte.setAttribute("aria-hidden", "true");
-  arte.append(...abanico(LUCES));
-  c.replaceChildren(texto, arte);
+  c.querySelector(".descripcion").textContent = tengo === 0 ? "Consigue tu primera carta por " + chelines(d.precioUna) + "." : "Llevas " + tengo + " de " + d.cartas.length + " cartas en tu álbum.";
 }
 
 async function abrirGacha() {
@@ -367,9 +444,9 @@ async function prepararGacha() {
   refrescarCartel();
   $("abrir-gacha").disabled = false;
   $("abrir-gacha").addEventListener("click", () => { sonar("entrar"); abrirGacha(); });
-  ["gacha-barra", "cartel-gacha"].forEach((id) => $(id).addEventListener("click", () => {
-    if (id === "gacha-barra" && !$("gacha").hidden) return irA("lobby");
+  $("gacha-barra").addEventListener("click", () => {
+    if (!$("gacha").hidden) return irA("lobby");
     sonar("tic");
     abrirGacha();
-  }));
+  });
 }

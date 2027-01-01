@@ -28,7 +28,8 @@ const Jefe = (() => {
     catch (e) { return mostrarError(e.message); }
     const c = Recompensas.ventana("El zorro de la casa", "centrada jf-ventana");
     const zorro = el("div", "jf-zorro mascara-" + (jefe.mascara || "blanca"));
-    zorro.appendChild(crearBusto());
+    const busto = Zorro.busto();
+    zorro.appendChild(busto);
     const marcador = el("div", "jf-marcador");
     const choque = el("div", "jf-choque");
     const texto = el("p", "jf-texto");
@@ -61,6 +62,7 @@ const Jefe = (() => {
       await pausa(reducir ? 0 : 750);
       if (!c.isConnected) return;
       choque.replaceChildren(pieza(mia, "mia" + (r.resultado > 0 ? " vence" : "")), pieza(r.zorro, "suya" + (r.resultado < 0 ? " vence" : "")));
+      Zorro.animo(busto, r.resultado > 0 ? "mueca" : r.resultado < 0 ? "feliz" : "guino", 2200);
       sonar(r.resultado > 0 ? "cofre" : r.resultado < 0 ? "perder" : "empate");
       texto.textContent = r.resultado > 0 ? "¡Punto para ti!" : r.resultado < 0 ? "Punto para el zorro." : "Empate, se repite.";
       duelo = r;
@@ -75,6 +77,7 @@ const Jefe = (() => {
     async function terminar(r) {
       botones.remove();
       regla.remove();
+      Zorro.animo(busto, r.gano ? "asombro" : "feliz");
       if (r.gano) {
         texto.textContent = "¡Venciste al zorro! Ganas " + chelines(r.premio) + (r.mascara ? " y su máscara " + NOMBRES[r.mascara] + ", que ya lleva el crupier." : ".");
         c.classList.add("jf-victoria");

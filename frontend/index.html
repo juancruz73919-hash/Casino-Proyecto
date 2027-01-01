@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="almacen.css">
   <link rel="stylesheet" href="juegos.css">
   <link rel="stylesheet" href="progreso.css">
+  <link rel="stylesheet" href="escenas.css">
+  <link rel="stylesheet" href="calle.css">
 </head>
 <body>
   <p id="error" class="error" role="alert" hidden></p>
@@ -37,6 +39,10 @@
 
   <header id="barra" class="barra" hidden>
     <button id="inicio" class="marca" type="button">Casino Virtual</button>
+    <div id="mesa-barra" class="mesa-barra" hidden>
+      <button id="volver" class="secundario" type="button">← Salir</button>
+      <h2 id="titulo"></h2>
+    </div>
     <div class="cuenta">
       <button id="gacha-barra" class="codigos-barra secundario" type="button">Gacha</button>
       <button id="mejoras-barra" class="codigos-barra secundario" type="button">Mejoras</button>
@@ -54,9 +60,11 @@
     <div id="festival" class="festival" hidden></div>
 
     <section id="lobby" hidden>
-      <button id="cartel-gacha" class="cartel-gacha" type="button"></button>
-      <h2 class="titulo-seccion">Elige tu mesa</h2>
-      <div id="juegos" class="tarjetas"></div>
+      <div class="calle">
+        <div id="calle-cielo" class="calle-cielo"></div>
+        <h2 class="titulo-seccion">Elige tu mesa</h2>
+        <div id="juegos" class="tarjetas"></div>
+      </div>
     </section>
 
     <section id="gacha" class="gacha" hidden></section>
@@ -64,9 +72,7 @@
     <section id="maestrias" hidden></section>
 
     <section id="mesa" hidden>
-      <button id="volver" class="secundario" type="button">← Lobby</button>
       <div class="fieltro">
-        <h2 id="titulo"></h2>
         <div id="tablero"></div>
         <div id="resultado" class="resultado" role="status" hidden></div>
         <div id="acciones" class="acciones"></div>
@@ -88,6 +94,9 @@
   </main>
 
   <script src="sonido.js"></script>
+  <script src="escenas.js"></script>
+  <script src="zorro.js"></script>
+  <script src="calle.js"></script>
   <script src="hanafuda.js"></script>
   <script src="cartas.js"></script>
   <script src="gacha.js"></script>

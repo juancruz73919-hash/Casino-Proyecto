@@ -255,6 +255,7 @@ function efectoFinalPila(res) {
   sesion.vistas.finalPila = sesion.rondaId;
   setTimeout(() => { revisarLogros(true); Misiones.refrescar(true); }, 1200);   // tras el sonido del premio: ¿se desbloqueó algo?
   Recompensas.trasRonda(res, sesion.apuesta || 0);
+  Zorro.alTerminar(res.montoPago, sesion.apuesta || 0);
   clearTimeout(sesion.temporizadorPila);
   const pago = res.montoPago, apostado = sesion.apuesta || 0;
   const razon = apostado > 0 ? pago / apostado : 1;
@@ -361,25 +362,7 @@ function construirBase() {
 }
 
 /* ---------- Crupier ---------- */
-// Un crupier con antifaz dorado y guantes blancos, al otro lado de la mesa: reparte, paga y recoge.
-function crearBusto() {
-  const s = svg("svg", { viewBox: "0 0 200 130", class: "crupier-busto", "aria-hidden": "true" });
-  const add = (etiqueta, atributos) => s.appendChild(svg(etiqueta, atributos));
-  add("path", { d: "M18 130 L30 92 Q40 74 72 68 L128 68 Q160 74 170 92 L182 130 Z", class: "cr-kimono" });
-  add("path", { d: "M80 66 L112 130 H94 L70 72 Z", class: "cr-cuello" });
-  add("path", { d: "M120 66 L84 130 H66 L130 72 Z", class: "cr-cuello encima" });
-  [[46, 104], [154, 104]].forEach(([x, y]) => { for (let i = 0; i < 5; i++) add("ellipse", { cx: x, cy: y - 4.4, rx: 2.6, ry: 4, class: "cr-oro", transform: "rotate(" + i * 72 + " " + x + " " + y + ")" }); });
-  add("path", { d: "M70 40 Q66 4 100 2 Q134 4 130 40 L126 66 H74 Z", class: "cr-pelo" });
-  add("path", { d: "M74 30 L70 0 L92 14 Z M126 30 L130 0 L108 14 Z", class: "cr-mascara" });        // orejas
-  add("path", { d: "M76 22 L74 7 L86 15 Z M124 22 L126 7 L114 15 Z", class: "cr-rojo" });
-  add("path", { d: "M72 28 Q82 12 100 12 Q118 12 128 28 Q130 46 114 56 Q106 68 100 69 Q94 68 86 56 Q70 46 72 28 Z", class: "cr-mascara" });
-  add("path", { d: "M80 36 Q87 29 95 38 Q87 41 80 36 Z M120 36 Q113 29 105 38 Q113 41 120 36 Z", class: "cr-ojo" });
-  add("path", { d: "M78 31 Q87 25 96 34 M122 31 Q113 25 104 34 M100 15 V25 M95 18 V24 M105 18 V24", class: "cr-pincel" });
-  add("path", { d: "M75 45 L87 48 M77 50 L88 51 M125 45 L113 48 M123 50 L112 51", class: "cr-pincel" });
-  add("path", { d: "M97 60 Q100 57 103 60 Q100 65 97 60 Z", class: "cr-ojo" });
-  return s;
-}
-
+// El zorro está en zorro.js; aquí, sus manos y cuándo las mueve: reparte, paga y recoge.
 function crearManoCrupier(lado) {               // lado = en qué lado de la pantalla está
   const caja = el("div", "crupier-mano " + lado);
   caja.id = "crupier-" + lado;
@@ -394,6 +377,7 @@ const CON_CRUPIER = new Set(["blackjack", "dados", "ruleta", "ruleta_europea"]);
 
 const CLASES_CRUPIER = ["c-repartir", "c-pagar", "c-recoger"];
 function gestoCrupier(tipo) {                   // repartir · pagar · recoger
+  if (tipo === "repartir") Zorro.seguirReparto();
   if (reducir || ($("crupier") && $("crupier").hidden)) return;
   (tipo === "repartir" ? ["crupier-der"] : ["crupier-izq", "crupier-der"]).forEach((id) => {
     const m = $(id);
@@ -406,14 +390,13 @@ function gestoCrupier(tipo) {                   // repartir · pagar · recoger
 
 function construirCrupier() {
   const fieltro = document.querySelector(".fieltro");
-  const titulo = $("titulo");
-  if (!fieltro || !titulo || $("crupier")) return;
+  if (!fieltro || $("crupier")) return;
   const zona = el("div", "crupier-zona");
   zona.id = "crupier";
   zona.hidden = true;                           // se muestra solo en las mesas que lo usan
   const izq = crearManoCrupier("izq"), der = crearManoCrupier("der");
-  zona.append(izq, crearBusto(), der);
-  fieltro.insertBefore(zona, titulo);
+  zona.append(izq, Zorro.busto(), der);
+  fieltro.insertBefore(zona, $("tablero"));
   [izq, der].forEach((m) => m.addEventListener("animationend", () => m.classList.remove(...CLASES_CRUPIER)));
 }
 
@@ -545,6 +528,7 @@ function fila(clave, titulo, piezas, hueco) {
         if (!repartio) { repartio = true; gestoCrupier("repartir"); }
       } else if (p.classList.contains("dado") && orden === 1) {
         setTimeout(() => sonar("dado"), clave === "casa" ? 450 : 0);   // un estruendo por tirada
+        Zorro.seguirReparto();
       }
     }
     f.appendChild(p);
@@ -799,6 +783,7 @@ function animarRueda(rueda, indice, total, clave, parada = 0) {
   rueda.style.transform = "rotate(" + destino + "deg)";
   if (repetido || reducir) return null;
   sonar("rueda", { dur: giroMs() / 1000, ticks: 6 * total });
+  Zorro.seguirGiro(rueda.parentNode, giroMs());
   rueda.animate([{ transform: "rotate(" + inicio + "deg)" }, { transform: "rotate(" + destino + "deg)" }],
     { duration: giroMs(), easing: "cubic-bezier(.16, .6, .2, 1)" });
   return new Promise((resolver) => setTimeout(resolver, giroMs() + 150));
@@ -942,6 +927,7 @@ function renderRuletaEuropea(e, cont) {
   const envoltura = el("div", "tapete-caja");
   envoltura.appendChild(tapete);
   cont.appendChild(envoltura);
+  requestAnimationFrame(Escenas.sentar);
 
   const refrescar = () => {
     const elegida = e.terminada ? d.eleccion : sesion.vistas.eleccion;
@@ -1856,12 +1842,18 @@ function irA(pantalla) {
   $("hud").hidden = pantalla !== "lobby" && pantalla !== "mesa";
   if (!$("hud").hidden) Recompensas.refrescar();
   if (pantalla === "portada") Partidas.refrescar();
+  const enMesa = pantalla === "mesa";
+  document.body.classList.toggle("en-mesa", enMesa);
+  $("inicio").hidden = enMesa;
+  $("mesa-barra").hidden = !enMesa;
+  if (enMesa) $("mesa-barra").after($("hud"));           // en la mesa, el panel va dentro de la barra
+  else if ($("hud").parentNode !== $("principal")) $("principal").prepend($("hud"));
   $("portada").hidden = pantalla !== "portada";
   $("barra").hidden = pantalla === "portada";
   $("principal").hidden = pantalla === "portada";
   $("lobby").hidden = pantalla !== "lobby";
   $("gacha").hidden = pantalla !== "gacha";
-  ["codigos-barra", "tienda-barra", "logros-barra", "gacha-barra"].forEach((id) => { if ($(id)) $(id).hidden = pantalla === "mesa"; });
+  ["codigos-barra", "tienda-barra", "logros-barra", "gacha-barra"].forEach((id) => { if ($(id)) $(id).hidden = enMesa; });
   if ($("gacha-barra")) $("gacha-barra").textContent = pantalla === "gacha" ? "Mesas" : "Gacha";
   $("mesa").hidden = pantalla !== "mesa";
   Progreso.alCambiar(pantalla);
@@ -1916,13 +1908,18 @@ async function dibujarRonda(r) {
   asomar(!res.hidden ? res : $("acciones").childElementCount ? $("acciones") : $("tablero"), true);
 }
 
-function abrirJuego(juego, jugador) {
+// Entrar a una mesa: se cierra la puerta corrediza, cambia la pantalla y se abre
+function abrirJuego(juego, jugador) { Puertas.cruzar(() => entrarMesa(juego, jugador)); }
+
+function entrarMesa(juego, jugador) {
   sesion.juego = juego;
   sesion.jugador = jugador;
   sesion.rondaId = null;
   sesion.vistas = {};
   irA("mesa");
   if ($("crupier")) $("crupier").hidden = !CON_CRUPIER.has(juego.id);
+  Zorro.animo(null, "");
+  Escenas.poner(juego.id);
   $("titulo").textContent = juego.nombre;
   Progreso.vestirMesa(juego);
   $("tablero").replaceChildren();
@@ -1958,16 +1955,7 @@ async function iniciar() {
     ponerSaldo(jugador.saldo);
 
     sesion.juegos = juegos;
-    juegos.forEach((j) => {
-      const b = el("button", "tarjeta");
-      b.type = "button";
-      b.dataset.juego = j.id;
-      b.appendChild(arteJuego(j.id));
-      b.appendChild(el("span", "nombre", j.nombre));
-      b.appendChild(el("span", "descripcion", DESCRIPCIONES[j.id] || "Prueba tu suerte en esta mesa."));
-      b.addEventListener("click", () => { sonar("tic"); abrirJuego(j, jugador); });
-      $("juegos").appendChild(b);
-    });
+    construirCalle(juegos, jugador);
 
     prepararApuesta();
     Misiones.refrescar(false);
@@ -1979,9 +1967,9 @@ async function iniciar() {
     prepararGacha();
     revisarLogros(false);                       // lee los logros ya conseguidos, sin avisar
     $("entrar").disabled = false;               // la portada solo deja entrar cuando el servidor respondió
-    $("entrar").addEventListener("click", () => { sonar("entrar"); irA("lobby"); });
+    $("entrar").addEventListener("click", () => { sonar("entrar"); Puertas.cruzar(() => irA("lobby")); });
     $("inicio").addEventListener("click", () => irA("portada"));
-    $("volver").addEventListener("click", () => irA("lobby"));
+    $("volver").addEventListener("click", () => Puertas.cruzar(() => irA("lobby")));
     construirBase();
   } catch (e) {
     mostrarError(e.message);
@@ -1990,12 +1978,14 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v18 · árbol";
+const VERSION_FRONTEND = "v19 · calle";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();
 prepararLogros();
 construirCrupier();
+Zorro.despertar();
+iluminarCartas();
 construirControlesSonido();
 avisarMovimiento();
 

@@ -1,0 +1,282 @@
+/* La mesa a pantalla completa: el lugar al fondo, el tablero de la mesa delante y el zorro al otro lado */
+
+/* ================= La barra dentro de una mesa ================= */
+.mesa-barra { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.mesa-barra .secundario { flex: none; margin: 0; padding: 7px 14px; }
+.mesa-barra h2 { margin: 0; font-size: 1.4rem; color: var(--oro-claro); }
+.en-mesa .barra { position: relative; z-index: 7; padding: 8px 18px; gap: 8px 18px; }
+.barra .hud { display: flex; flex: 1 1 380px; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; min-width: 0; }
+.barra .hud .rc-caja { gap: 8px; padding: 5px 10px; border-color: rgba(220, 181, 92, .35); background: rgba(0, 0, 0, .28); min-height: 44px; }
+.barra .hud .rc-info { gap: 3px; min-width: 42px; }
+.barra .hud .rc-info strong { font-size: .84rem; line-height: 1.15; white-space: nowrap; }
+.barra .hud small { font-size: .74rem; line-height: 1.15; white-space: nowrap; }
+.barra .hud .rc-titulo, .barra .hud :is(.rc-racha, .rc-cofre, .rc-fiebre, .rc-bote) small { display: none; }
+.barra .hud .rc-cofre:not(.listo) strong, .barra .hud .rc-racha:not(.tibia):not(.ardiendo) strong, .barra .hud .rc-fiebre:not(.listo) strong { display: none; }
+.barra .hud .rc-multi { margin-left: 6px; padding: 0 5px; font-size: .74rem; }
+.barra .hud .rc-medalla { width: 32px; height: 32px; font-size: .98rem; box-shadow: 0 0 0 2px var(--vino); }
+.barra .hud .rc-llama { transform: scale(.72); margin: -6px -4px; }
+.barra .hud .rc-arca { width: 30px; height: 24px; } .barra .hud .rc-arca::before { top: 7px; } .barra .hud .rc-arca::after { top: 5px; }
+.barra .hud .rc-sello { width: 30px; height: 30px; font-size: .95rem; }
+.barra .hud .rc-bote-cifra { font-size: 1.05rem; } .barra .hud .rc-bote small:first-child { display: block; font-size: .68rem; }
+.barra .hud .rc-extras { position: absolute; z-index: 8; left: 18px; top: calc(100% + 8px); display: flex; gap: 8px; }
+.barra .hud .rc-extras > :not(.rc-rescate):not(.ms-boton.listo) { display: none; }
+.barra .hud .rc-extras button { margin: 0; padding: 8px 14px; font-size: .92rem; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
+
+/* ================= El lugar y el tablero ================= */
+.fieltro {
+  --pano1: #6a34a4; --pano2: #35184f; --pano3: #1f0d30; --mesa-y: calc(100% - var(--bandeja) - var(--fondo-mesa, 130px)); --bandeja: 190px;
+  padding-top: 0; background: var(--noche); border-width: 8px;
+}
+body.tema-jade .fieltro { --pano1: #258f70; --pano2: #0f4b3d; --pano3: #07291f; background: var(--noche); }
+body.tema-medianoche .fieltro { --pano1: #2f55a5; --pano2: #16254f; --pano3: #0a1029; background: var(--noche); }
+body.tema-oro .fieltro { --pano1: #b08530; --pano2: #5c4114; --pano3: #2f2008; background: var(--noche); }
+.lugar { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; pointer-events: none; }
+.lugar .escena { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tablon {                                       /* el tablero, visto desde tu silla */
+  position: absolute; left: -7%; right: -7%; top: var(--mesa-y); bottom: -30px; border-radius: 50% 50% 0 0 / 96px 96px 0 0;
+  background: var(--shippo), radial-gradient(ellipse 60% 90% at 50% 30%, var(--pano1), var(--pano2) 62%, var(--pano3));
+  border-top: 13px solid #4e2814; box-shadow: 0 -2px 0 #2b140b, 0 -4px 0 var(--oro-oscuro), inset 0 3px 0 var(--oro), inset 0 34px 44px -20px rgba(0, 0, 0, .6);
+}
+.fieltro .aura { z-index: 0; }
+[data-lugar="blackjack"] { --tinte: #3a1826; } [data-lugar="dados"] { --tinte: #3b1d10; } [data-lugar="tragamonedas"] { --tinte: #32104c; }
+[data-lugar="ruleta"] { --tinte: #1b1b4e; } [data-lugar="carreras"] { --tinte: #6a2f4a; } [data-lugar="ruleta_europea"] { --tinte: #460e26; }
+[data-lugar="crash"] { --tinte: #10123a; } [data-lugar="raspa"] { --tinte: #3d3560; } [data-lugar="torre"] { --tinte: #12303f; } [data-lugar="pesca"] { --tinte: #1f4338; }
+body.en-mesa { background: linear-gradient(var(--tinte), var(--noche) 90%); }
+
+/* cada mesa decide dónde empieza el tablero */
+.fieltro[data-juego="blackjack"], .fieltro[data-juego="dados"] { --mesa-y: 128px; }
+.fieltro[data-juego="ruleta"], .fieltro[data-juego="ruleta_europea"] { --fondo-mesa: 185px; }
+.fieltro:is([data-juego="carreras"], [data-juego="crash"], [data-juego="torre"], [data-juego="pesca"]) { --fondo-mesa: 92px; }
+.fieltro[data-juego="raspa"] { --bandeja: 0px !important; --fondo-mesa: 215px; }
+
+/* ================= Lo que se mueve al fondo ================= */
+.es-titila { animation: es-titila 3.4s ease-in-out infinite; } @keyframes es-titila { 50% { opacity: .15; } }
+.es-mece { transform-box: fill-box; transform-origin: 50% 0; animation: es-mece 3.6s ease-in-out infinite alternate; } .es-mece.lento { animation-duration: 6s; } @keyframes es-mece { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+.es-neon { animation: es-neon 5s linear infinite; } @keyframes es-neon { 0%, 92%, 96%, 100% { opacity: 1; } 94%, 97% { opacity: .35; } }
+.es-fuego { animation: es-fuego 4.2s ease-out infinite; } @keyframes es-fuego { 0% { transform: scale(.05); opacity: 0; } 8% { opacity: 1; } 42% { transform: scale(1); opacity: 1; } 78%, 100% { transform: scale(1.06); opacity: 0; } }
+.es-ondea { transform-box: fill-box; transform-origin: 0 50%; animation: es-ondea 1.5s ease-in-out infinite alternate; } @keyframes es-ondea { from { transform: skewY(-7deg); } to { transform: skewY(7deg) scaleX(.92); } }
+.es-fugaz { animation: es-fugaz 9s ease-in infinite; opacity: 0; } @keyframes es-fugaz { 0%, 88% { transform: none; opacity: 0; } 90% { opacity: 1; } 96%, 100% { transform: translate(-420px, 150px); opacity: 0; } }
+
+/* ================= El zorro ================= */
+.crupier-zona { height: 132px; margin: 0 0 -4px; z-index: 1; }
+.crupier-busto { --ox: 0px; --oy: 0px; --giro: 0deg; width: 176px; height: 132px; }
+.crupier-mano { bottom: -46px; }
+.crupier-mano.izq { left: calc(50% - 142px); } .crupier-mano.der { left: calc(50% + 84px); }
+.cr-cabeza { transform-origin: 100px 92px; transform: rotate(var(--giro)); transition: transform .22s ease-out; }
+.cr-iris { transform: translate(var(--ox), var(--oy)); transition: transform .12s ease-out; }
+.cr-iris-color { fill: var(--mascara-iris, #ffc94a); } .cr-pupila { fill: #12070f; }
+.mascara-dorada { --mascara-iris: #ff8a5c; } .mascara-negra { --mascara-iris: #ffe39a; } .mascara-negra .cr-ojo { fill: #c4203b; }
+.ojo-abierto { transform-box: fill-box; transform-origin: 50% 50%; animation: zr-parpadeo 4.6s infinite; } @keyframes zr-parpadeo { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.06); } }
+.cr-oreja { transform-box: fill-box; transition: transform .2s; animation: zr-oreja 7.3s infinite; } .cr-oreja.izq { transform-origin: 70% 100%; } .cr-oreja.der { transform-origin: 30% 100%; animation-delay: -3.1s; }
+@keyframes zr-oreja { 0%, 92%, 100% { transform: none; } 94%, 97% { transform: rotate(7deg); } 95.5% { transform: rotate(-5deg); } }
+.cr-ojo-feliz, .cr-ojo-guino { fill: none; stroke: var(--mascara-ojo, var(--tinta)); stroke-width: 4.4; stroke-linecap: round; display: none; }
+.cr-boca { fill: none; stroke: var(--mascara-ojo, var(--tinta)); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.cr-boca-llena { fill: #5a0c1c; stroke: var(--mascara-ojo, var(--tinta)); stroke-width: 1.8; stroke-linejoin: round; } .cr-lengua { fill: #f0708a; } .cr-gota { fill: #8fd0ff; stroke: #2b5f8f; stroke-width: 1.2; }
+.cr-boca-llena, .cr-lengua, .cr-boca.mueca, .cr-gota { display: none; }
+.crupier-busto .ceja { stroke-width: 2.6; transition: transform .15s; transform-box: fill-box; transform-origin: 50% 50%; }
+.es-feliz .ojo-abierto, .es-feliz .cr-boca.normal { display: none; } .es-feliz .cr-ojo-feliz, .es-feliz .cr-boca-llena.feliz, .es-feliz .cr-lengua { display: inline; }
+.es-feliz .cr-cabeza { animation: zr-risa .26s ease-in-out 6 alternate; } @keyframes zr-risa { to { transform: translateY(-4px) rotate(2.5deg); } }
+.es-asombro .cr-boca.normal { display: none; } .es-asombro .cr-boca-llena.asombro { display: inline; } .es-asombro .ojo-abierto { animation: none; transform: scale(1.22, 1.75); } .es-asombro .ceja { transform: translateY(-9px); }
+.es-asombro .cr-oreja.izq { animation: none; transform: translateY(-5px) rotate(-7deg); } .es-asombro .cr-oreja.der { animation: none; transform: translateY(-5px) rotate(7deg); }
+.es-asombro .cr-cabeza { animation: zr-salto .38s cubic-bezier(.2, 1.8, .4, 1); } @keyframes zr-salto { 40% { transform: translateY(-11px) scale(1.05); } }
+.es-mueca .cr-boca.normal { display: none; } .es-mueca .cr-boca.mueca, .es-mueca .cr-gota { display: inline; } .es-mueca .ojo-abierto { animation: none; transform: scaleY(.62); }
+.es-mueca .izq .ceja { transform: translateY(5px) rotate(15deg); } .es-mueca .der .ceja { transform: translateY(5px) rotate(-15deg); } .es-mueca .cr-oreja.izq { animation: none; transform: rotate(-20deg); } .es-mueca .cr-oreja.der { animation: none; transform: rotate(20deg); }
+.es-guino .izq .ojo-abierto { display: none; } .es-guino .izq .cr-ojo-guino { display: inline; } .es-guino .cr-cabeza { transform: rotate(-6deg); }
+.todo-o-nada .crupier-busto .cr-ojo { fill: var(--mascara-ojo, var(--tinta)); }
+.crupier-globo { left: calc(50% + 96px); top: 12px; z-index: 3; }
+.jf-zorro .crupier-busto { width: 220px; height: 165px; }
+
+/* ================= Base: tus manos y las fichas ================= */
+.base-mesa { overflow: visible; clip-path: inset(-260px 0 0 0); margin-top: 0; }
+.zona-pila::before { border-color: rgba(245, 223, 163, .55); }
+.mesa-juego { margin: 0; }
+.mesa-bj { width: 100%; padding: 4px 18px 10px; border: 0; border-radius: 0; background: none; }
+.mesa-bj .arco-texto { margin: 4px auto -24px; }
+.zapato { top: 26px; right: 9%; width: 54px; height: 76px; }
+.fieltro .mano h3 { margin: 4px 0; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
+.en-espera .arte { height: auto; padding: 10px 0; }
+.en-espera p { display: inline-block; padding: 5px 16px; border-radius: 4px; background: rgba(20, 9, 28, .78); opacity: 1; }
+
+@media (max-width: 999px) {
+  .fieltro { --bandeja: 240px; --fondo-mesa: 150px; }
+  .fieltro { padding: 0 14px; }
+  .fieltro .base-mesa, form.apuesta { margin-inline: -14px !important; }
+  .fieltro #tablero { padding-top: 12px; }
+  .fieltro[data-juego="blackjack"] #tablero, .fieltro[data-juego="dados"] #tablero { padding-top: 14px; }
+  .pagos, .leyenda, .cohete-estado, .cohete-controles { padding: 8px 12px; border-radius: 6px; background: rgba(20, 9, 28, .78); opacity: 1; }
+}
+
+/* ================= En pantallas anchas: todo cabe sin bajar ================= */
+@media (min-width: 1000px) {
+  .fieltro { --libre: calc(100vh - 486px); --base: 176px; }      /* lo que queda para el juego: pantalla menos barra, manos y bandeja */
+  body.en-mesa { display: flex; flex-direction: column; min-height: 100vh; }
+  .en-mesa #principal { display: flex; flex-direction: column; flex: 1; width: 100%; max-width: 1480px; padding: 10px 16px 12px; }
+  .en-mesa #mesa { display: flex; flex: 1; width: 100%; max-width: none; }
+  .fieltro { display: flex; flex-direction: column; width: 100%; padding: 0 24px; overflow: clip; }
+  #tablero { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; width: 100%; padding: 12px 0 4px; }
+  #tablero > * { max-width: 100%; }
+  .base-mesa { height: var(--base); grid-template-rows: minmax(0, 1fr); }
+  .guante-caja { width: 140px; height: 199px; }
+  .fieltro > .resultado { position: absolute; z-index: 4; left: 0; right: 0; bottom: calc(var(--bandeja) + var(--base) - 36px); width: fit-content; min-width: 520px; max-width: 92%; margin: 0 auto; padding: 8px 22px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); pointer-events: none; }
+  .fieltro[data-juego="pesca"] > .resultado { max-width: 620px; }
+  .acciones { margin: 4px 0 10px; }
+
+  /* la bandeja no desaparece durante la partida: se queda en su sitio y las acciones ocupan su lugar */
+  #mesa .fieltro:not([data-juego="raspa"]) form.apuesta[hidden] { display: grid !important; }
+  #mesa form.apuesta[hidden] > * { visibility: hidden; }
+  .fieltro:not([data-juego="raspa"]):has(form.apuesta[hidden]) > #acciones:not(:empty) { position: absolute !important; z-index: 7; left: 0; right: 0; bottom: 0; height: var(--bandeja); margin: 0; gap: 18px; }
+  .fieltro:has(form.apuesta[hidden]) > #acciones button { min-width: 168px; padding: 17px 28px; font: 800 1.25rem var(--serif); }
+  form.apuesta { margin: 0 -24px; padding: 10px 26px 14px; max-width: none; }
+  .apuesta-fichas { max-width: 880px; width: 100%; justify-self: end; }
+  form.apuesta { grid-template-columns: minmax(0, 1fr) minmax(190px, .24fr); }
+  .jugar { justify-self: start; }
+
+  /* el doble o nada se abre a un lado, sin empujar la mesa */
+  .fieltro > .rc-doble { position: absolute !important; z-index: 8; right: 18px; top: 18px; width: 288px; margin: 0; background: rgba(24, 11, 32, .95); box-shadow: 0 16px 36px rgba(0, 0, 0, .6); }
+  .rc-tres { gap: 10px; }
+  .fieltro:is([data-juego="torre"], [data-juego="pesca"]) > .rc-doble { right: auto; left: 18px; }   /* a la derecha tienen botones */
+
+  /* ---- blackjack y dados ---- */
+  .fieltro[data-juego="blackjack"] #tablero { justify-content: flex-start; padding-top: 10px; }
+  .mesa-bj { display: flex; flex-direction: column; flex: 1; min-height: 0; justify-content: space-evenly; }
+  .mesa-bj .arco-texto { order: 1; width: 400px; margin: -4px auto -22px; } .mesa-bj .mano { order: 0; } .mesa-bj .mano:last-child { order: 2; }
+  .mesa-bj .mano:last-child { margin-top: 0; }
+  .mesa-dados { display: grid; grid-template-columns: 1fr 1fr; width: min(820px, 100%); padding: 10px 22px 24px; }
+  .mesa-dados .mano + .mano { margin: 0; padding: 0; border-top: 0; border-left: 1px dashed rgba(217, 180, 90, .35); }
+  .mesa-dados .mano h3 { font-size: 1.25rem; }
+  .mesa-dados { background: var(--shippo), radial-gradient(ellipse at 50% 40%, var(--pano1), var(--pano2) 78%); }
+  .mesa-dados .dado, .hueco-dado { width: 84px; height: 84px; } .mesa-dados .dado { padding: 12px; } .mesa-dados .dado i { width: 15px; height: 15px; }
+
+  /* ---- tragamonedas ---- */
+  .fieltro[data-juego="tragamonedas"] #tablero { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .fieltro[data-juego="tragamonedas"] .maquina { grid-column: 2; max-width: none; margin: 0; padding: 26px; }
+  .fieltro[data-juego="tragamonedas"] .carrete { width: 132px; height: 150px; font-size: 4.3rem; } .fieltro[data-juego="tragamonedas"] .simbolo { height: 150px; } .fieltro[data-juego="tragamonedas"] [data-s="SIETE"] { font-size: 5rem; }
+  .fieltro[data-juego="tragamonedas"] .pagos { grid-column: 3; justify-self: start; display: block; margin: 0 0 0 72px; padding: 12px 18px; border-radius: 6px; background: rgba(20, 9, 28, .78); font-size: 1rem; line-height: 1.75; opacity: 1; }
+
+  /* ---- ruletas: la rueda manda; el zorro y los números, a los lados ---- */
+  .fieltro[data-juego="ruleta"] #tablero { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .fieltro[data-juego="ruleta"] :is(.rueda, .en-espera) { grid-column: 2; }
+  .fieltro[data-juego="ruleta"] .rueda { width: clamp(290px, calc(var(--libre) - 44px), 480px); margin: 12px auto 6px; }
+  .fieltro[data-juego="ruleta"] .leyenda { grid-column: 3; justify-self: start; display: block; margin: 0 0 0 46px; padding: 12px 18px; border-radius: 6px; background: rgba(20, 9, 28, .78); font-size: .98rem; line-height: 1.75; opacity: 1; }
+  .fieltro[data-juego="ruleta"] .crupier-zona { position: absolute; left: 5%; top: calc(var(--mesa-y) - 102px); width: 340px; margin: 0; }
+  .en-espera { display: flex; flex-direction: column; align-items: center; max-width: none; margin: 0; }
+  .en-espera .rueda-giro { width: clamp(270px, calc(var(--libre) - 86px), 430px); filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .55)); }
+  .fieltro[data-juego="ruleta_europea"] #tablero { display: grid; grid-template-columns: minmax(300px, .8fr) minmax(590px, 1.2fr); grid-template-rows: auto auto; column-gap: 26px; align-content: center; }
+  .fieltro[data-juego="ruleta_europea"] .rueda { grid-row: 1 / span 2; width: clamp(300px, calc(var(--libre) - 44px), 500px); margin: 6px auto; }
+  .fieltro[data-juego="ruleta_europea"] .tapete-caja { grid-column: 2; grid-row: 1; align-self: end; margin: 104px 0 0; padding: 12px; border-radius: 8px; border: 2px solid var(--oro); background: var(--shippo), linear-gradient(#1f6e46, #114a30); overflow: visible; }
+  .fieltro[data-juego="ruleta_europea"] .controles-ruleta { grid-column: 2; grid-row: 2; align-self: start; margin: 8px 0 0; }
+  .fieltro[data-juego="ruleta_europea"] .resumen-apuesta { padding: 5px 14px; border-radius: 4px; background: rgba(20, 9, 28, .78); }
+  .fieltro[data-juego="ruleta_europea"] .crupier-zona { position: absolute; right: 24px; width: 57%; margin: 0; } .fieltro[data-juego="ruleta_europea"] .crupier-mano { bottom: -12px; }
+  .fieltro[data-juego="ruleta_europea"]:has(.en-espera) .crupier-zona { right: auto; left: 5%; top: calc(var(--mesa-y) - 102px); width: 340px; }
+  .fieltro[data-juego="ruleta_europea"] #tablero:has(.en-espera) { display: flex; }
+
+  /* ---- carreras ---- */
+  .pista { width: min(1020px, 100%); margin: 0; padding: 12px; border-radius: 8px; background: rgba(60, 28, 14, .72); border: 2px solid #fff6df; }
+
+  /* ---- cohete ---- */
+  .cohete { display: grid; grid-template-columns: auto; justify-items: center; max-width: none; margin: 0; }
+  .cohete-grafico { width: clamp(420px, calc((var(--libre) - 62px) * 1.78), 820px); margin: 0; background: rgba(8, 7, 26, .72); }
+  .cohete :is(.cohete-marcador, .cohete-grafico) { grid-area: 1 / 1; }
+  .cohete-marcador { z-index: 1; align-self: start; margin-top: 8px; font-size: 3.8rem; text-shadow: 0 2px 14px #000; }
+  .cohete-estado { margin: 6px 0 0; padding: 3px 16px; border-radius: 4px; background: rgba(8, 7, 26, .78); opacity: 1; }
+  .retirar { min-width: 250px; padding: 18px 34px; font-size: 1.45rem; }
+
+  /* los botones de la partida ocupan la bandeja, donde estaban las fichas */
+  .fieltro:has(form.apuesta[hidden]) :is(.cohete-controles, .controles-ruleta, .tr-pie:has(.tr-cobrar)) { position: absolute; z-index: 7; left: 0; right: 0; top: calc(100% + var(--base)); height: var(--bandeja); flex-direction: row; align-content: center; justify-content: center; margin: 0; width: auto; }
+  .fieltro:has(form.apuesta[hidden]) .tr-cobrar { width: auto; min-width: 300px; }
+  .fieltro:has(form.apuesta[hidden]) .girar { padding: 18px 46px; font-size: 1.35rem; }
+
+  /* ---- raspa ---- */
+  .fieltro[data-juego="raspa"] #acciones { margin: 10px 0 0; } .mostrador h3 { margin: 4px 0 12px; font-size: 1.5rem; text-shadow: 0 2px 8px #000; }
+  .boletos { width: min(900px, 100%); margin: 0 auto; grid-template-columns: repeat(3, 1fr); } .boleto { background: rgba(24, 11, 32, .88); }
+  .raspa { display: grid; grid-template-columns: 320px 260px; grid-template-rows: auto auto 1fr auto auto; gap: 4px 24px; max-width: none; margin: 0; padding: 20px; }
+  .raspa-marco { grid-row: 1 / span 5; grid-column: 1; width: 320px; max-width: none; margin: 0; }
+  .raspa > :not(.raspa-marco) { grid-column: 2; }
+  .fieltro[data-juego="raspa"]:has(.raspa) :is(.boleto-arte, .boleto-texto, .mostrador h3) { display: none; }   /* con un cartón en la mesa, los otros se encogen */
+  .fieltro[data-juego="raspa"]:has(.raspa) .boleto { gap: 0; padding: 7px 10px 9px; } .fieltro[data-juego="raspa"]:has(.raspa) .boletos { width: 640px; gap: 12px; }
+  .fieltro[data-juego="raspa"] > .resultado { bottom: calc(var(--base) - 36px); }
+
+  /* ---- torre y pesca ---- */
+  .torre { --piso: clamp(88px, calc((var(--libre) - 36px) / 3.35), 136px); grid-template-columns: 92px minmax(0, 600px) 220px; width: 100%; margin: 0; gap: 0 18px; }
+  .tr-escala li { background: rgba(20, 9, 28, .8); }
+  .tr-pie { grid-column: 3; flex-direction: column; align-self: center; min-height: 0; }
+  .tr-modos { flex-direction: column; width: 100%; } .tr-modo { background: rgba(20, 9, 28, .85); } .tr-cobrar { min-width: 0; width: 100%; }
+  .pesca { display: grid; grid-template-columns: auto 168px; gap: 16px; justify-content: center; align-items: center; max-width: none; margin: 0; }
+  .pesca .pz-agua { width: clamp(560px, calc((var(--libre) - 40px) * 2.25), 1060px); }
+  .pz-pie { flex-direction: column; margin: 0; align-items: stretch; gap: 12px; }
+  .pz-tabla { display: grid; gap: 5px; } .pz-tabla li { flex-direction: row; justify-content: space-between; padding: 2px 14px; background: rgba(20, 9, 28, .8); }
+  .pz-acuario { padding: 9px 8px; background: rgba(20, 9, 28, .8); }
+}
+@media (min-width: 1000px) and (max-height: 820px) {
+  .fieltro { --libre: calc(100vh - 404px); --bandeja: 148px; --base: 130px; }
+  .crupier-zona { height: 112px; } .crupier-busto { width: 149px; height: 112px; } .crupier-mano { width: 50px; height: 79px; bottom: -38px; } .crupier-mano.izq { left: calc(50% - 122px); } .crupier-mano.der { left: calc(50% + 72px); }
+  .fieltro[data-juego="blackjack"], .fieltro[data-juego="dados"] { --mesa-y: 107px; }
+  .mesa-bj { padding: 0 18px; } .mesa-bj .arco-texto { display: none; } .fieltro[data-juego="blackjack"] #tablero { padding: 4px 0 0; } .mesa-bj .cartas { min-height: 93px; } .mesa-bj .mano h3 { margin: 1px 0; font-size: 1.05rem; }
+  .fieltro:is([data-juego="ruleta"], [data-juego="ruleta_europea"]:has(.en-espera)) .crupier-zona { margin-top: 16px; }
+  .fieltro[data-juego="ruleta_europea"] .tapete-caja { margin-top: 84px; padding: 8px 10px; } .fieltro[data-juego="ruleta_europea"] .celda { padding-block: 6px; } .fieltro[data-juego="ruleta_europea"] .controles-ruleta { margin-top: 5px; } .fieltro[data-juego="ruleta_europea"] .girar { padding: 7px 30px; }
+
+  .guante-caja { width: 118px; height: 168px; }
+  .zona-pila { padding-bottom: 4px; } .zona-pila::before { width: 104px; height: 104px; bottom: 26px; }
+  .pila-placa { padding: 1px 16px; } .pila-etiqueta { display: none; } .pila-placa strong { font-size: 1.3rem; } .pila-fichas { min-height: 84px; padding-bottom: 6px; }
+  .mesa-bj .carta, .mesa-bj .hueco-carta { width: 66px; height: 93px; }
+  .ranura { height: 74px; } .ranura .ficha { width: 52px; height: 52px; }
+  .jugar { width: 122px; height: 122px; }
+  form.apuesta { padding: 7px 26px 9px; } .rapidos { margin-top: 6px; } .estuche { padding: 8px 12px; }
+}
+@media (min-width: 1000px) and (min-height: 900px) {     /* con sitio de sobra, piezas más grandes */
+  .mesa-bj .carta, .mesa-bj .hueco-carta { width: 94px; height: 133px; } .mesa-bj .carta .esq { font-size: 1.3rem; top: 7px; left: 9px; } .mesa-bj .carta .esq.inv { top: auto; left: auto; bottom: 7px; right: 9px; } .mesa-bj .carta .centro { font-size: 3.3rem; } .mesa-bj .cartas { min-height: 133px; } .mesa-bj .mano h3 { font-size: 1.3rem; }
+  .mesa-dados { width: min(960px, 100%); padding-bottom: 34px; } .mesa-dados .dado, .hueco-dado { width: 108px; height: 108px; } .mesa-dados .dado { padding: 15px; } .mesa-dados .dado i { width: 20px; height: 20px; }
+  .fieltro[data-juego="tragamonedas"] .carrete { width: 164px; height: 188px; font-size: 5.4rem; } .fieltro[data-juego="tragamonedas"] .simbolo { height: 188px; } .fieltro[data-juego="tragamonedas"] [data-s="SIETE"] { font-size: 6.2rem; }
+  .pista { padding: 20px; gap: 14px; }
+}
+@media (min-width: 1000px) and (max-width: 1180px) {
+  .barra .hud .rc-bote, .mt-chip span:last-child { display: none; }
+  .fieltro[data-juego="ruleta"] .crupier-zona { display: none; }
+  .fieltro[data-juego="ruleta_europea"] #tablero { grid-template-columns: 300px minmax(560px, 1fr); column-gap: 12px; }
+}
+
+/* ================= Teléfono ================= */
+@media (max-width: 820px) {
+  .en-mesa .barra { padding: 7px 12px; }
+  .mesa-barra { flex: 1 1 100%; gap: 10px; } .mesa-barra h2 { font-size: 1.15rem; line-height: 1.15; } .mesa-barra .secundario { padding: 6px 10px; font-size: .9rem; }
+  .mesa-barra .mt-chip { display: inline-flex; margin: 0 0 0 8px; font-size: .84rem; }
+  .en-mesa .barra { display: grid; grid-template-columns: 1fr auto; } .en-mesa .mesa-barra { grid-column: 1; } .en-mesa .cuenta { display: contents; } .en-mesa .saldo-caja { grid-column: 2; grid-row: 1; text-align: right; line-height: 1.1; font-size: .8rem; } .en-mesa .saldo-caja strong { display: block; font-size: 1.15rem; }
+  .en-mesa .barra .hud { grid-column: 1; grid-row: 2; gap: 5px; justify-content: stretch; } .en-mesa .sonido-controles { grid-column: 2; grid-row: 2; justify-self: end; } .en-mesa .sonido-btn.movimiento { display: none; }
+  .barra .hud .rc-caja { flex: 1 1 0; min-width: 0; padding: 4px 6px; gap: 5px; min-height: 38px; } .barra .hud .rc-info { min-width: 0; }
+  .barra .hud :is(.rc-nivel strong, .rc-nivel small) { display: none; }
+  .barra .hud .rc-bote { display: none; } .barra .hud .rc-medalla { width: 26px; height: 26px; font-size: .85rem; } .barra .hud .rc-llama { transform: scale(.6); margin: -8px -7px; }
+  .barra .hud .rc-info strong { overflow: hidden; text-overflow: ellipsis; font-size: .72rem; }
+  .en-mesa #principal { padding: 8px 8px 0; }
+  .fieltro { border-width: 5px; }
+  .crupier-zona { height: 104px; margin: 0; } .crupier-busto { width: 139px; height: 104px; }
+  .crupier-mano { bottom: -34px; } .crupier-mano.izq { left: calc(50% - 112px); } .crupier-mano.der { left: calc(50% + 66px); }
+  .crupier-globo { left: auto; right: 0; top: 4px; max-width: 128px; font-size: .84rem; }
+  .fieltro[data-juego="blackjack"], .fieltro[data-juego="dados"] { --mesa-y: 101px; }
+  .zapato { top: 10px; right: 6px; width: 40px; height: 56px; }
+  .mesa-bj { min-height: 0; padding-inline: 0; } .mesa-bj .arco-texto { display: none; }
+  .resumen-apuesta { padding: 5px 12px; border-radius: 4px; background: rgba(20, 9, 28, .82); } .pz-acuario { background: rgba(20, 9, 28, .85); }
+  .mesa-dados { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 8px 14px; border-width: 9px; } .mesa-dados .mano + .mano { margin: 0; padding: 0; border-top: 0; border-left: 1px dashed rgba(217, 180, 90, .35); } .mesa-dados .cartas { gap: 7px; min-height: 0; flex-wrap: nowrap; } .mesa-dados .dado, .hueco-dado { width: 54px; height: 54px; } .mesa-dados .dado { padding: 8px; } .mesa-dados .dado i { width: 9px; height: 9px; }
+  .base-mesa { height: 136px; } .guante-caja { width: 88px; height: 125px; } .zona-pila::before { width: 112px; height: 112px; bottom: 40px; } .pila-fichas { min-height: 96px; }
+  .pista { padding: 8px; border-radius: 8px; background: rgba(60, 28, 14, .78); } .carril { padding: 3px 8px; gap: 6px; } .carril-nombre { width: 62px; font-size: .9rem; }
+  .cohete-grafico { background: rgba(8, 7, 26, .78); } .cohete-marcador { text-shadow: 0 2px 10px #000; }
+  .boleto { background: rgba(24, 11, 32, .88); } .tr-escala li, .tr-modo, .pz-tabla li { background: rgba(20, 9, 28, .82); }
+  .tapete-caja { border-radius: 8px; background: rgba(17, 74, 48, .9); padding: 8px; }
+  .rc-doble { background: rgba(24, 11, 32, .92); }
+}
+
+/* ================= Puertas corredizas ================= */
+.puertas { position: fixed; inset: 0; z-index: 60; overflow: hidden; }
+.puerta { position: absolute; top: 0; bottom: 0; width: 50.2%; background: #2a1420; box-shadow: 0 0 40px rgba(0, 0, 0, .6); transition: transform .5s cubic-bezier(.6, 0, .25, 1); }
+.puerta.izq { left: 0; animation: cierra-izq .26s cubic-bezier(.5, 0, .6, 1); border-right: 5px solid #170b12; }
+.puerta.der { right: 0; animation: cierra-der .26s cubic-bezier(.5, 0, .6, 1); border-left: 5px solid #170b12; }
+@keyframes cierra-izq { from { transform: translateX(-102%); } } @keyframes cierra-der { from { transform: translateX(102%); } }
+.puertas.abre .izq { transform: translateX(-102%); } .puertas.abre .der { transform: translateX(102%); }
+.panel-papel {
+  position: absolute; inset: 26px 22px; border: 8px solid #3b1d2c;
+  background: linear-gradient(90deg, #3b1d2c 0 5px, transparent 5px) 0 0 / 25% 100%, linear-gradient(#3b1d2c 0 5px, transparent 5px) 0 0 / 100% 12.5%, radial-gradient(ellipse at 50% 40%, #fff3d3, #f0d6a0 70%, #dfb978);
+}
+.tirador { position: absolute; top: 50%; width: 26px; height: 64px; margin-top: -32px; border-radius: 13px; background: #170b12; box-shadow: inset 0 0 0 3px var(--oro); }
+.izq .tirador { right: 30px; } .der .tirador { left: 30px; }
+
+.sin-movimiento :is(.es-titila, .es-mece, .es-neon, .es-fuego, .es-ondea, .ojo-abierto, .cr-oreja, .es-feliz .cr-cabeza, .es-asombro .cr-cabeza) { animation: none; }
+.sin-movimiento :is(.cr-cabeza, .cr-iris, .ceja) { transition: none; }

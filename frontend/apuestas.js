@@ -283,7 +283,6 @@ function actualizarApuesta() {
 }
 
 /* ---------- ambiente según lo que arriesgas ---------- */
-const FRASES_ZORRO = ["¿Todo a la mesa?", "Vaya, vas en serio…", "Hmm. Apuesta fuerte."];
 function ambiente(monto, tope) {
   const f = document.querySelector(".fieltro");
   const parte = sesion.jugador.ilimitado ? monto / tope : monto / Math.max(1, saldoActual());
@@ -294,12 +293,8 @@ function ambiente(monto, tope) {
   const crupier = $("crupier");
   if (!todo || antes || !crupier || crupier.hidden) return;
   sonar("latido");
-  const viejo = crupier.querySelector(".crupier-globo");
-  if (viejo) viejo.remove();
-  const globo = el("div", "crupier-globo", FRASES_ZORRO[Math.floor(Math.random() * FRASES_ZORRO.length)]);
-  globo.setAttribute("aria-hidden", "true");
-  crupier.appendChild(globo);
-  setTimeout(() => globo.remove(), 2600);
+  Zorro.animo(null, "asombro", 1800);
+  Zorro.decir("todo", true);
 }
 
 /* ---------- jugar ---------- */

@@ -129,7 +129,7 @@ form.apuesta {
   background: radial-gradient(ellipse 72% 46% at 50% 88%, rgba(255, 205, 105, .5), rgba(230, 140, 50, .16) 58%, transparent);
 }
 .fieltro { padding-bottom: 0; }
-.fieltro > :not(.aura):not(form) { position: relative; }
+.fieltro > :where(:not(.aura):not(form):not(.lugar)) { position: relative; }
 .aviso-logro { top: auto; bottom: 24px; }        /* abajo, para no chocar con los avisos de racha y nivel */
 .todo-o-nada .aura { box-shadow: inset 0 0 0 3px var(--oro-claro), inset 0 0 70px rgba(255, 205, 105, .5); animation: aura-late 1.1s ease-in-out infinite alternate; }
 @keyframes aura-late { from { opacity: .72; } to { opacity: 1; } }
@@ -163,9 +163,6 @@ form.apuesta {
 .ms-hecha { color: var(--oro); font-weight: 700; }
 .ms-nota { margin: 12px 0 0; font-size: .9rem; text-align: center; }
 .rc-fanfarria.mision { border-color: var(--sakura); box-shadow: 0 0 30px rgba(240, 160, 180, .6); }
-/* dentro de una mesa solo asoma cuando hay algo que cobrar */
-.hud:has(~ #mesa:not([hidden])) .rc-extras:has(.ms-boton.listo) { display: flex; }
-.hud:has(~ #mesa:not([hidden])) .ms-boton:not(.listo) { display: none; }
 
 /* ================= Pantallas pequeñas y sin movimiento ================= */
 @media (max-width: 480px) { form.apuesta { margin: 0 -14px !important; } .base-mesa { margin: 14px -14px 0; } }

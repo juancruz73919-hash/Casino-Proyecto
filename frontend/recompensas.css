@@ -133,13 +133,6 @@ body.tema-oro .fieltro { background: var(--shippo), radial-gradient(ellipse at 5
 @media (max-width: 520px) { .hud { grid-template-columns: 1fr; gap: 8px; } }
 
 /* en una mesa el panel se encoge para dejar sitio al juego */
-.hud:has(~ #mesa:not([hidden])) { gap: 8px; margin-bottom: 12px; }
-.hud:has(~ #mesa:not([hidden])) .rc-caja { padding: 6px 10px; }
-.hud:has(~ #mesa:not([hidden])) small, .hud:has(~ #mesa:not([hidden])) .rc-diaria { display: none; }
-.hud:has(~ #mesa:not([hidden])) .rc-medalla { width: 34px; height: 34px; font-size: 1rem; }
-.hud:has(~ #mesa:not([hidden])) .rc-bote-cifra { font-size: 1.2rem; }
-.hud:has(~ #mesa:not([hidden])) .rc-extras:not(:has(.rc-rescate)) { display: none; }
-@media (max-width: 520px) { .hud:has(~ #mesa:not([hidden])) { grid-template-columns: 1fr 1fr; } }
 
 /* ---------- modo fiebre ---------- */
 .hud { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -161,7 +154,6 @@ body.rc-en-fiebre .fieltro { box-shadow: 0 0 0 3px #ffd36b, 0 0 46px 6px rgba(25
 .rc-fanfarria.fiebre, .rc-fanfarria.fiebreLista { border-color: #ff5fa2; box-shadow: 0 0 30px rgba(255, 95, 162, .7); }
 .rc-jefe.listo { background: linear-gradient(#e8485f, #a5152f); color: #fff; box-shadow: 0 2px 0 #5c0a1a; }
 .rc-jefe:disabled { cursor: default; }
-.hud:has(~ #mesa:not([hidden])) .rc-jefe { display: none; }
 
 /* ---------- el zorro ---------- */
 .cr-mascara { fill: var(--mascara, #fffaf0); stroke: var(--mascara-filo, #cdbda0); }
@@ -200,11 +192,9 @@ body.rc-en-fiebre .fieltro { box-shadow: 0 0 0 3px #ffd36b, 0 0 46px 6px rgba(25
 .sin-movimiento .rc-fiebre, .sin-movimiento .rc-fiebre-cartel, .sin-movimiento .rc-fiebre-cartel strong, .sin-movimiento .jf-sena { animation: none !important; }
 @media (max-width: 1000px) { .hud { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .hud { grid-template-columns: 1fr; } }
-.hud:has(~ #mesa:not([hidden])) .rc-bote small:first-child { display: block; }
 
 /* ---------- EXP, multiplicador y subida de nivel ---------- */
 .rc-multi { margin-left: 8px; padding: 0 7px 1px; border-radius: 4px; background: var(--lamina); color: var(--tinta); font-size: .85em; white-space: nowrap; }
-.hud:has(~ #mesa:not([hidden])) .rc-nivel small { display: block; }
 .rc-nivel.creciendo .rc-barra { animation: xp-brilla .9s ease-out; }
 @keyframes xp-brilla { 30% { box-shadow: 0 0 14px 3px rgba(255, 220, 140, .95); } }
 .rc-nivel.subio { animation: xp-caja 1.2s ease-out; }

@@ -58,12 +58,14 @@ const Recompensas = (() => {
     const nivel = boton("rc-caja rc-nivel", "", abrirNiveles);
     nivel.appendChild(el("span", "rc-medalla", String(datos.nivel)));
     const info = el("span", "rc-info");
-    const nombre = el("strong", null, "Nivel " + datos.nivel + ", " + datos.titulo);
+    const nombre = el("strong", null, "Nivel " + datos.nivel);
+    nombre.appendChild(el("span", "rc-titulo", ", " + datos.titulo));
     if (datos.multiplicador > 100) nombre.appendChild(el("span", "rc-multi", veces(datos.multiplicador)));
     info.appendChild(nombre);
     const barraXp = barra(datos.xp, datos.xpSiguiente);
     info.appendChild(barraXp);
-    info.appendChild(el("small", null, "Faltan " + num(datos.xpSiguiente - datos.xp) + " EXP para el nivel " + (datos.nivel + 1)));
+    info.appendChild(el("small", null, "Faltan " + num(datos.xpSiguiente - datos.xp) + " EXP"));
+    info.lastChild.appendChild(el("span", "rc-titulo", " para el nivel " + (datos.nivel + 1)));
     nivel.appendChild(info);
     hud.appendChild(nivel);
     animarXp(barraXp.firstChild, nivel);
@@ -74,6 +76,7 @@ const Recompensas = (() => {
     r.appendChild(el("strong", null, datos.racha >= 2 ? "Racha de " + datos.racha : "Racha caliente"));
     r.appendChild(barra(Math.min(datos.racha, 5), 5, "fuego"));
     r.appendChild(el("small", null, datos.bonoRacha ? "+" + datos.bonoRacha + " % en lo que ganes" : "Gana 2 seguidas para encenderla"));
+    racha.title = r.textContent;
     racha.appendChild(r);
     hud.appendChild(racha);
 
@@ -83,6 +86,7 @@ const Recompensas = (() => {
     const c = el("span", "rc-info");
     c.appendChild(el("strong", null, datos.cofres ? (datos.cofres > 1 ? "Abrir cofre (" + datos.cofres + ")" : "Abrir cofre") : "Próximo cofre"));
     c.appendChild(barra(datos.rondasCofre, datos.rondasPorCofre));
+    cofre.title = "Cofre: " + datos.rondasCofre + " de " + datos.rondasPorCofre + " partidas";
     c.appendChild(el("small", null, datos.rondasCofre + " de " + datos.rondasPorCofre + " partidas"));
     cofre.appendChild(c);
     hud.appendChild(cofre);
@@ -103,6 +107,7 @@ const Recompensas = (() => {
     fi.appendChild(el("strong", null, enFiebre() ? "¡En fiebre!" : lista ? "¡Encender fiebre!" : "Modo fiebre"));
     fi.appendChild(barra(f.carga, 100, "fiebre"));
     fi.appendChild(el("small", null, "Ganancias " + veces(f.centesimas) + " por " + f.duracion / 1000 + " s, hasta +" + num(f.tope)));
+    fiebre.title = "Modo fiebre: " + f.carga + " %";
     fiebre.appendChild(fi);
     hud.append(fiebre, bote);
 
@@ -164,7 +169,7 @@ const Recompensas = (() => {
     const f = el("span", "rc-flota " + clase, texto);
     f.setAttribute("aria-hidden", "true");
     f.style.left = Math.min(innerWidth - 90, Math.max(50, r.left + r.width / 2)) + "px";
-    f.style.top = Math.max(40, r.top + 12) + "px";
+    f.style.top = (r.top < 90 ? r.bottom + 34 : r.top + 12) + "px";   // arriba del todo no hay sitio: sale por debajo
     document.body.appendChild(f);
     setTimeout(() => f.remove(), reducir ? 1500 : 1700);
   }
@@ -519,6 +524,7 @@ const Recompensas = (() => {
         if (r.acerto) {
           texto.textContent = "¡Salió " + r.carta + "! Ahora tienes " + chel(r.premio) + " en juego.";
           mostrarPremio(r.premio, r.apostado);
+          Zorro.alTerminar(r.premio, r.apostado);
           sonar("ganar", { intensidad: r.premio >= 5000 ? 3 : 2 });
           mostrarPila(r.premio, "Premio", "gana", "todo");
           await pausa(reducir ? 400 : 1600);
@@ -527,6 +533,7 @@ const Recompensas = (() => {
           texto.textContent = "Salió " + r.carta + ". Perdiste " + chel(r.apostado) + "." + textoRed(r);
           sonar("perder");
           mostrarPila(r.apostado, "Perdido", "pierde");
+          Zorro.alTerminar(0, r.apostado);
           botones.remove();
         }
       } catch (e) { mostrarError(e.message); ocultarDoble(); refrescar(); }
@@ -581,6 +588,7 @@ const Recompensas = (() => {
         if (r.acerto) {
           texto.textContent = "¡Era esa! Te llevas " + chel(r.premio) + ".";
           mostrarPremio(r.premio, r.apostado);
+          Zorro.alTerminar(r.premio, r.premio / 9);
           sonar("ganar", { intensidad: 3 });
           mostrarPila(r.premio, "Premio", "gana", "todo");
           revisarLogros(true);
@@ -588,6 +596,7 @@ const Recompensas = (() => {
           texto.textContent = "Estaba en la carta " + (r.premiada + 1) + ". Perdiste " + chel(r.apostado) + "." + textoRed(r);
           sonar("perder");
           mostrarPila(r.apostado, "Perdido", "pierde");
+          Zorro.alTerminar(0, r.apostado);
         }
       } catch (e) { mostrarError(e.message); ocultarDoble(); refrescar(); }
     };

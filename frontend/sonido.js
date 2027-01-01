@@ -119,6 +119,12 @@ const Sonido = (() => {
       [523, 659, 784, 1047].forEach((f, i) => tono(c, o, t + i * 0.11, { f, tipo: "triangle", dur: 0.3, vol: 0.22 }));
       [1047, 1319, 1568].forEach((f) => tono(c, o, t + 0.5, { f, tipo: "triangle", dur: 0.9, vol: 0.13 }));
     },
+    // la puerta corrediza: madera que se desliza y golpea
+    puerta(c, o, t) {
+      golpe(c, o, t, { tipo: "bandpass", f: 700, f2: 1500, dur: 0.26, vol: 0.11 });
+      golpe(c, o, t + 0.27, { tipo: "lowpass", f: 500, f2: 120, dur: 0.09, vol: 0.34 });
+      golpe(c, o, t + 0.36, { tipo: "bandpass", f: 1500, f2: 600, dur: 0.38, vol: 0.09 });
+    },
     // una mejora del árbol: un arpa breve y pétalos al viento
     florecer(c, o, t) {
       [587, 740, 880, 1175, 1480, 1760].forEach((f, i) => tono(c, o, t + i * 0.055, { f, tipo: "triangle", dur: 0.55, vol: 0.15 }));
