@@ -8,7 +8,7 @@
 // Bombillas de marquesina: data-luces = reposo · gira · lento · tension · premio · apaga (ver animaciones.css)
 // Luz de la sala: data-luz en la mesa = accion · tension · premio · pierde
 const Luces = (() => {
-  const CON_FOCOS = new Set(["dados", "tragamonedas", "ruleta", "carreras", "crash"]);
+  const CON_FOCOS = new Set(["dados", "tragamonedas", "ruleta", "carreras", "crash", "blackjack", "ruleta_europea", "raspa", "torre"]);
   let reloj = 0;
 
   function bombillas(n, donde) {

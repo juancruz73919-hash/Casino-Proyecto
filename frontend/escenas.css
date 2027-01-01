@@ -5,19 +5,6 @@
 .mesa-barra .secundario { flex: none; margin: 0; padding: 7px 14px; }
 .mesa-barra h2 { margin: 0; font-size: 1.4rem; color: var(--oro-claro); }
 .en-mesa .barra { position: relative; z-index: 7; padding: 8px 18px; gap: 8px 18px; }
-.barra .hud { display: flex; flex: 1 1 380px; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; min-width: 0; }
-.barra .hud .rc-caja { gap: 8px; padding: 5px 10px; border-color: rgba(220, 181, 92, .35); background: rgba(0, 0, 0, .28); min-height: 44px; }
-.barra .hud .rc-info { gap: 3px; min-width: 42px; }
-.barra .hud .rc-info strong { font-size: .84rem; line-height: 1.15; white-space: nowrap; }
-.barra .hud small { font-size: .74rem; line-height: 1.15; white-space: nowrap; }
-.barra .hud .rc-titulo, .barra .hud :is(.rc-racha, .rc-cofre, .rc-fiebre, .rc-bote) small { display: none; }
-.barra .hud .rc-cofre:not(.listo) strong, .barra .hud .rc-racha:not(.tibia):not(.ardiendo) strong, .barra .hud .rc-fiebre:not(.listo) strong { display: none; }
-.barra .hud .rc-multi { margin-left: 6px; padding: 0 5px; font-size: .74rem; }
-.barra .hud .rc-medalla { width: 32px; height: 32px; font-size: .98rem; box-shadow: 0 0 0 2px var(--vino); }
-.barra .hud .rc-llama { transform: scale(.72); margin: -6px -4px; }
-.barra .hud .rc-arca { width: 30px; height: 24px; } .barra .hud .rc-arca::before { top: 7px; } .barra .hud .rc-arca::after { top: 5px; }
-.barra .hud .rc-sello { width: 30px; height: 30px; font-size: .95rem; }
-.barra .hud .rc-bote-cifra { font-size: 1.05rem; } .barra .hud .rc-bote small:first-child { display: block; font-size: .68rem; }
 .barra .hud .rc-extras { position: absolute; z-index: 8; left: 18px; top: calc(100% + 8px); display: flex; gap: 8px; }
 .barra .hud .rc-extras > :not(.rc-rescate):not(.ms-boton.listo) { display: none; }
 .barra .hud .rc-extras button { margin: 0; padding: 8px 14px; font-size: .92rem; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
@@ -207,7 +194,7 @@ body.en-mesa { background: linear-gradient(var(--tinte), var(--noche) 90%); }
   .pz-tabla { display: grid; gap: 5px; } .pz-tabla li { flex-direction: row; justify-content: space-between; padding: 2px 14px; background: rgba(20, 9, 28, .8); }
   .pz-acuario { padding: 9px 8px; background: rgba(20, 9, 28, .8); }
 }
-@media (min-width: 1000px) and (max-height: 820px) {
+@media (min-width: 1000px) and (max-height: 880px) {
   .fieltro { --libre: calc(100vh - 404px); --bandeja: 148px; --base: 130px; }
   .crupier-zona { height: 112px; } .crupier-busto { width: 149px; height: 112px; } .crupier-mano { width: 50px; height: 79px; bottom: -38px; } .crupier-mano.izq { left: calc(50% - 122px); } .crupier-mano.der { left: calc(50% + 72px); }
   .fieltro[data-juego="blackjack"], .fieltro[data-juego="dados"] { --mesa-y: 107px; }
@@ -223,14 +210,13 @@ body.en-mesa { background: linear-gradient(var(--tinte), var(--noche) 90%); }
   .jugar { width: 122px; height: 122px; }
   form.apuesta { padding: 7px 26px 9px; } .rapidos { margin-top: 6px; } .estuche { padding: 8px 12px; }
 }
-@media (min-width: 1000px) and (min-height: 900px) {     /* con sitio de sobra, piezas más grandes */
+@media (min-width: 1000px) and (min-height: 1050px) {     /* con sitio de sobra, piezas más grandes */
   .mesa-bj .carta, .mesa-bj .hueco-carta { width: 94px; height: 133px; } .mesa-bj .carta .esq { font-size: 1.3rem; top: 7px; left: 9px; } .mesa-bj .carta .esq.inv { top: auto; left: auto; bottom: 7px; right: 9px; } .mesa-bj .carta .centro { font-size: 3.3rem; } .mesa-bj .cartas { min-height: 133px; } .mesa-bj .mano h3 { font-size: 1.3rem; }
   .mesa-dados { width: min(960px, 100%); padding-bottom: 34px; } .mesa-dados .dado, .hueco-dado { width: 108px; height: 108px; } .mesa-dados .dado { padding: 15px; } .mesa-dados .dado i { width: 20px; height: 20px; }
   .fieltro[data-juego="tragamonedas"] .carrete { width: 164px; height: 188px; font-size: 5.4rem; } .fieltro[data-juego="tragamonedas"] .simbolo { height: 188px; } .fieltro[data-juego="tragamonedas"] [data-s="SIETE"] { font-size: 6.2rem; }
   .pista { padding: 20px; gap: 14px; }
 }
 @media (min-width: 1000px) and (max-width: 1180px) {
-  .barra .hud .rc-bote, .mt-chip span:last-child { display: none; }
   .fieltro[data-juego="ruleta"] .crupier-zona { display: none; }
   .fieltro[data-juego="ruleta_europea"] #tablero { grid-template-columns: 300px minmax(560px, 1fr); column-gap: 12px; }
 }
@@ -242,10 +228,6 @@ body.en-mesa { background: linear-gradient(var(--tinte), var(--noche) 90%); }
   .mesa-barra .mt-chip { display: inline-flex; margin: 0 0 0 8px; font-size: .84rem; }
   .en-mesa .barra { display: grid; grid-template-columns: 1fr auto; } .en-mesa .mesa-barra { grid-column: 1; } .en-mesa .cuenta { display: contents; } .en-mesa .saldo-caja { grid-column: 2; grid-row: 1; text-align: right; line-height: 1.1; font-size: .8rem; } .en-mesa .saldo-caja strong { display: block; font-size: 1.15rem; }
   .en-mesa .barra .hud { grid-column: 1; grid-row: 2; gap: 5px; justify-content: stretch; } .en-mesa .sonido-controles { grid-column: 2; grid-row: 2; justify-self: end; } .en-mesa .sonido-btn.movimiento { display: none; }
-  .barra .hud .rc-caja { flex: 1 1 0; min-width: 0; padding: 4px 6px; gap: 5px; min-height: 38px; } .barra .hud .rc-info { min-width: 0; }
-  .barra .hud :is(.rc-nivel strong, .rc-nivel small) { display: none; }
-  .barra .hud .rc-bote { display: none; } .barra .hud .rc-medalla { width: 26px; height: 26px; font-size: .85rem; } .barra .hud .rc-llama { transform: scale(.6); margin: -8px -7px; }
-  .barra .hud .rc-info strong { overflow: hidden; text-overflow: ellipsis; font-size: .72rem; }
   .en-mesa #principal { padding: 8px 8px 0; }
   .fieltro { border-width: 5px; }
   .crupier-zona { height: 104px; margin: 0; } .crupier-busto { width: 139px; height: 104px; }

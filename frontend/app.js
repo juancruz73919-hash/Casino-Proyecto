@@ -91,64 +91,6 @@ async function ejecutar(peticion) {            // envuelve cada llamada: bloquea
   finally { bloquear(false); actualizarApuesta(); }
 }
 
-/* ---------- Mensaje dorado de premio ---------- */
-let quitarPremio = null;
-
-// Aparece al ganar. nivel 1: premio normal, 2: desde ×5, 3: desde ×25. No tapa los clics: se puede seguir jugando.
-function mostrarPremio(pago, apostado) {
-  if (quitarPremio) quitarPremio();
-  const veces = apostado > 0 ? pago / apostado : 0;
-  const nivel = veces >= 25 ? 3 : veces >= 5 ? 2 : 1;
-  const capa = el("div", "recompensa nivel-" + nivel);
-  capa.setAttribute("role", "status");
-  capa.appendChild(el("div", "premio-rayos"));
-  const placa = el("div", "premio-placa");
-  if (nivel === 3) { const k = el("span", "premio-kanji", "大当り"); k.lang = "ja"; k.setAttribute("aria-hidden", "true"); placa.appendChild(k); }
-  placa.appendChild(el("span", "premio-titulo", ["¡Ganaste!", "¡Gran premio!", "¡Premio mayor!"][nivel - 1]));
-  const cifra = el("strong", "premio-cifra", "+" + pago.toLocaleString("es", MILES));
-  placa.appendChild(cifra);
-  const factor = veces.toLocaleString("es", { maximumFractionDigits: 2 });
-  placa.appendChild(el("span", "premio-detalle", unidad(pago) + (veces > 0 ? ", ×" + factor + " tu apuesta" : "")));
-  capa.appendChild(placa);
-  document.body.appendChild(capa);
-
-  const dur = [2600, 3600, 5200][nivel - 1];
-  if (!reducir) {
-    const inicio = performance.now(), subida = [600, 1100, 1900][nivel - 1];
-    const contar = (t) => {
-      const k = Math.min(1, Math.max(0, (t - inicio) / subida));
-      cifra.textContent = "+" + Math.round(pago * (1 - Math.pow(1 - k, 3))).toLocaleString("es", MILES);
-      if (k < 1 && capa.isConnected) requestAnimationFrame(contar);
-    };
-    requestAnimationFrame(contar);
-    lloverMonedas(capa, [14, 34, 80][nivel - 1], dur);
-  }
-  let reloj = 0;
-  const quitar = () => {
-    clearTimeout(reloj);
-    document.removeEventListener("pointerdown", quitar, true);
-    if (quitarPremio === quitar) quitarPremio = null;
-    capa.classList.add("fuera");
-    setTimeout(() => capa.remove(), 350);
-  };
-  quitarPremio = quitar;
-  reloj = setTimeout(quitar, dur);
-  setTimeout(() => { if (quitarPremio === quitar) document.addEventListener("pointerdown", quitar, true); }, 400);
-}
-
-function lloverMonedas(capa, cuantas, dur) {    // koban: las monedas ovaladas de oro del Japón antiguo
-  for (let i = 0; i < cuantas; i++) {
-    const m = el("i", "koban");
-    m.style.left = (Math.random() * 100).toFixed(1) + "%";
-    m.style.setProperty("--t", (0.6 + Math.random() * 0.7).toFixed(2));
-    capa.appendChild(m);
-    const g = Math.random() * 360, caida = 1300 + Math.random() * 1200;
-    m.animate([{ transform: "translateY(-12vh) rotate(" + g + "deg) rotateY(0deg) scale(var(--t))" },
-               { transform: "translateY(112vh) rotate(" + (g + 200) + "deg) rotateY(1080deg) scale(var(--t))" }],
-      { duration: caida, delay: Math.random() * Math.max(200, dur - 1900), easing: "cubic-bezier(.4, .1, .8, .8)", fill: "both" });
-  }
-}
-
 /* ---------- Manos, fichas y pila de apuesta ---------- */
 const DENOMINACIONES = [5000, 1000, 500, 100, 50, 10, 5, 1];    // para repartir un monto en fichas
 const SELECTOR_FICHAS = [10, 50, 100, 500, 1000, 5000];           // fichas que puedes tocar para apostar
@@ -267,7 +209,7 @@ function efectoFinalPila(res) {
     setTimeout(() => {                          // un respiro para que se vean las cartas antes del mensaje
       if (turno !== sesion.turno) return;
       mostrarPremio(pago, apostado);
-      sonar("ganar", { intensidad: razon >= 25 ? 3 : razon >= 5 ? 2 : 1 });
+      sonar("ganar", { intensidad: nivelPremio(pago, apostado) });
     }, reducir ? 0 : 650);
     volarFichas(pago, () => { if ($("pila")) $("pila").classList.remove("llegando"); });
   } else if (pago === apostado && pago > 0) {
@@ -509,35 +451,12 @@ function accionar(nombre) {
 }
 
 /* ---------- Piezas reutilizables ---------- */
-// Una fila de piezas (cartas, dados...). Solo las que cambiaron respecto a lo último dibujado llevan animación.
+// Una fila de piezas con su título y los huecos marcados en el fieltro
 function fila(clave, titulo, piezas, hueco) {
-  const previas = sesion.vistas[clave] || [];
-  const b = el("div", "mano");
-  b.appendChild(el("h3", null, titulo));
-  const f = el("div", "cartas");
-  let orden = 0, repartio = false;
-  piezas.forEach((p, i) => {
-    if (previas[i] !== p.dataset.k) {            // pieza nueva en la mesa
-      const retraso = orden++ * 120;
-      if (!reducir) {
-        p.classList.add("nueva");
-        p.style.animationDelay = retraso + "ms";
-      }
-      if (p.classList.contains("carta")) {
-        setTimeout(() => sonar("carta"), retraso);
-        if (!repartio) { repartio = true; gestoCrupier("repartir"); }
-      } else if (p.classList.contains("dado") && orden === 1) {
-        setTimeout(() => sonar("dado"), clave === "casa" ? 450 : 0);   // un estruendo por tirada
-        Zorro.seguirReparto();
-      }
-    }
-    f.appendChild(p);
-  });
-  if (hueco) {                                  // huecos marcados en el fieltro donde caerán las piezas
-    for (let i = piezas.length; i < hueco.n; i++) f.appendChild(el("div", "hueco " + hueco.clase));
-  }
-  sesion.vistas[clave] = piezas.map((p) => p.dataset.k);
-  b.appendChild(f);
+  const b = el("div", "mano lado-" + clave), f = el("div", "cartas");
+  f.append(...piezas);
+  if (hueco) for (let i = piezas.length; i < hueco.n; i++) f.appendChild(el("div", "hueco " + hueco.clase));
+  b.append(el("h3", null, titulo), f);
   return b;
 }
 
@@ -592,18 +511,6 @@ function crearZapato() {                        // la caja de donde salen las ca
   return z;
 }
 
-// e = null dibuja la mesa vacía (antes de apostar), con los huecos donde irán las cartas
-function renderBlackjack(e, cont) {
-  const d = e ? e.datos : { crupier: [], jugador: [] };
-  const vc = e && e.terminada ? " · " + d.valorCrupier : "";
-  const vj = e ? " · " + d.valorJugador : "";
-  const mesa = el("div", "mesa-juego mesa-bj");
-  mesa.appendChild(crearZapato());
-  mesa.appendChild(arcoTexto("El crupier pide hasta 17", "arco-bj"));
-  mesa.appendChild(fila("crupier", "Crupier" + vc, d.crupier.map(carta), HUECO_CARTA));
-  mesa.appendChild(fila("jugador", "Tú" + vj, d.jugador.map(carta), HUECO_CARTA));
-  cont.appendChild(mesa);
-}
 
 /* ---------- Dados ---------- */
 const PUNTOS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -690,37 +597,8 @@ function reposarRueda(rueda) {
 
 const giroMs = () => (Recompensas.enFiebre() ? 2800 : 5600);   // en fiebre todo va más rápido
 
-// Gira la rueda hasta dejar la casilla `indice` en el ángulo `parada` (0 = arriba, donde está el puntero).
-// Devuelve una Promise que termina cuando la rueda frena, o null si no hay que animar.
-function animarRueda(rueda, indice, total, clave, parada = 0) {
-  const paso = 360 / total;
-  const azar = reducir ? 0 : (Math.random() - 0.5) * paso * 0.6;    // solo visual: cae en cualquier punto de la casilla
-  const inicio = anguloReposo();
-  const falta = (((parada - indice * paso - inicio) % 360) + 360) % 360;
-  const destino = inicio + 360 * 6 + falta + azar;
-  const repetido = sesion.vistas[clave] === indice;
-  sesion.vistas[clave] = indice;
-  rueda.style.transform = "rotate(" + destino + "deg)";
-  if (repetido || reducir) return null;
-  sonar("rueda", { dur: giroMs() / 1000, ticks: 6 * total });
-  Zorro.seguirGiro(rueda.parentNode, giroMs());
-  rueda.animate([{ transform: "rotate(" + inicio + "deg)" }, { transform: "rotate(" + destino + "deg)" }],
-    { duration: giroMs(), easing: "cubic-bezier(.16, .6, .2, 1)" });
-  return new Promise((resolver) => setTimeout(resolver, giroMs() + 150));
-}
-
-// La bola de la ruleta europea: corre al revés que la rueda y cae hacia los números al frenar
-function animarBola(orbita, bola, parada) {
-  orbita.style.transform = "rotate(" + parada + "deg)";
-  bola.classList.add("dentro");
-  if (reducir) return;
-  orbita.animate([{ transform: "rotate(" + (parada + 360 * 9) + "deg)" }, { transform: "rotate(" + parada + "deg)" }],
-    { duration: giroMs(), easing: "cubic-bezier(.2, .55, .3, 1)" });
-  bola.animate([{ top: "0.5%", offset: 0 }, { top: "0.5%", offset: 0.58 }, { top: "15%", offset: 0.68 }, { top: "9%", offset: 0.75 }, { top: "15%", offset: 0.82 }, { top: "12.5%", offset: 0.87 }, { top: "15%", offset: 0.92 }, { top: "15%", offset: 1 }], { duration: giroMs() });
-}
 
 
-/* ---------- Carrera de caballos ---------- */
 
 /* ---------- Ruleta europea ---------- */
 function describirApuesta(nombre, pagos) {
@@ -739,14 +617,8 @@ function renderRuletaEuropea(e, cont) {
   const rojos = new Set(d.rojos);
   const colorDe = (n) => (n === 0 ? "verde" : rojos.has(n) ? "rojo" : "negro");
 
-  const caja = el("div", "rueda europea");
-  const rueda = crearRueda(d.orden.map((n) => ({ etiqueta: String(n), clase: colorDe(n) })), true);
-  const orbita = el("div", "bola-orbita");
-  const bola = el("i", "bola");
-  orbita.appendChild(bola);
-  const centro = el("div", "rueda-marcador");
-  caja.append(rueda, orbita, centro);
-  cont.appendChild(caja);
+  const rueda = montarEuropea(d.orden, colorDe), centro = rueda.centro;
+  cont.appendChild(rueda.caja);
 
   const resumen = el("p", "resumen-apuesta");
   const girar = el("button", "girar", "Girar");
@@ -801,18 +673,20 @@ function renderRuletaEuropea(e, cont) {
     if (sesion.vistas.eleccion && !e.terminada) accionar(sesion.vistas.eleccion);
   });
   refrescar();
-  if (!e.terminada) { orbita.hidden = true; reposarRueda(rueda); return null; }
+  if (!e.terminada) { rueda.bola.hidden = rueda.sombra.hidden = true; reposarRueda(rueda.rotor); return null; }
 
   const marcar = () => {
+    celdasQuePagan(d.numero, rojos).forEach((c) => celdas[c].classList.add("paga"));
     celdas["pleno_" + d.numero].classList.add("salio");
+    enfocarCelda(tapete, celdas["pleno_" + d.numero]);
     centro.textContent = String(d.numero);
     centro.className = "rueda-marcador visible " + colorDe(d.numero);
   };
-  if (sesion.vistas.paradaBola === undefined) sesion.vistas.paradaBola = Math.random() * 110 - 55;   // solo visual: dónde se detiene
-  const espera = animarRueda(rueda, d.orden.indexOf(d.numero), d.orden.length, "ruletaEuropea", sesion.vistas.paradaBola);
-  animarBola(orbita, bola, sesion.vistas.paradaBola);
+  if (sesion.vistas.paradaBola === undefined) sesion.vistas.paradaBola = Math.random() * 90 + 135;   // solo visual: dónde se detiene
+  const espera = girarEuropea(rueda, d.orden.indexOf(d.numero), d.orden.length, sesion.vistas.paradaBola);   // se detiene en el lado que miras
   if (!espera) { marcar(); return null; }
-  return espera.then(marcar);
+  if (celdas[d.eleccion]) enfocarCelda(tapete, celdas[d.eleccion]);
+  return espera.then(() => { marcar(); Luces.final(e); return esperar(900); });
 }
 
 /* ---------- Cohete (crash) ---------- */
@@ -1135,10 +1009,11 @@ function renderRaspa(e, cont) {
   lienzo.width = 300;
   lienzo.height = 300;
   lienzo.className = "raspa-lienzo";
-  const marcarPremio = () => {
+  const marcarPremio = (animar) => {
     if (!d.premio) return;
-    sonar("brillo");
-    celdas.forEach((c, i) => { if (casillas[i] === d.premio) c.classList.add("premio"); });
+    const tres = celdas.filter((c, i) => casillas[i] === d.premio);
+    if (animar && !reducir) encenderFiguras(marco, tres);
+    else tres.forEach((c) => c.classList.add("premio"));
     if (filas[d.premio]) filas[d.premio].classList.add("premio");
   };
 
@@ -1155,6 +1030,7 @@ function renderRaspa(e, cont) {
   marco.appendChild(lienzo);
   const g = lienzo.getContext("2d");
   pintarLatex(g, d.nivel);
+  const brillo = brilloMetal(marco, lienzo), virutas = chispear(marco, { margen: 70 }), limaduras = LATEX[d.nivel] || LATEX.oro;
   g.globalCompositeOperation = "destination-out";   // a partir de aquí, lo que se dibuja BORRA la lámina
   g.strokeStyle = "#000";
   g.lineWidth = 36;
@@ -1172,9 +1048,10 @@ function renderRaspa(e, cont) {
       boton.remove();
       ayuda.remove();
       lienzo.classList.add("desvanecer");
-      marcarPremio();
+      brillo.quitar();
+      marcarPremio(true);
       setTimeout(() => lienzo.remove(), 550);
-      setTimeout(resolver, 750);                // el resultado y el saldo aparecen cuando ya se ve el cartón
+      setTimeout(resolver, d.premio && !reducir ? 1500 : 750);                // el resultado y el saldo aparecen cuando ya se ve el cartón
     };
     boton.addEventListener("click", terminar);
     tarjeta.appendChild(ayuda);
@@ -1202,6 +1079,10 @@ function renderRaspa(e, cont) {
       g.moveTo(ultimo ? ultimo[0] : x, ultimo ? ultimo[1] : y);
       g.lineTo(x + 0.01, y);
       g.stroke();
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x + entre(-20, 20), y + entre(-20, 20), entre(2, 6), 0, 7); g.fill(); }   // el borde queda roto, como el de verdad
+      const k = marco.clientWidth / 300, prisa = ultimo ? Math.hypot(x - ultimo[0], y - ultimo[1]) : 4, hacia = ultimo ? Math.atan2(y - ultimo[1], x - ultimo[0]) : 0;
+      virutas.soltar(Math.min(6, 1 + Math.round(prisa / 9)), () => ({ x: (x + entre(-14, 14)) * k, y: (y + entre(-14, 14)) * k, vx: Math.cos(hacia) * prisa * 5 + entre(-50, 50), vy: Math.sin(hacia) * prisa * 4 - entre(10, 110), g: 620, roce: 0.985, vida: entre(0.6, 1.2), r: entre(2, 5), tipo: "viruta", tono: limaduras.base[Math.random() < 0.5 ? 0 : 1], giro: entre(0, 6), vg: entre(-14, 14) }));
+      brillo.repasar();
       ultimo = [x, y];
       if (++movimientos % 6 === 0) comprobar();
     };
@@ -1261,6 +1142,7 @@ function arteJuego(id) {
 function mesaEnEspera(juego) {                  // lo que se ve al abrir una mesa que aún no tiene ronda
   const caja = el("div", "en-espera");
   const arte = arteJuego(juego.id);
+  if (juego.id === "ruleta_europea") { const r = montarEuropea(ORDEN_EUROPEA, (n) => (n === 0 ? "verde" : ORDEN_EUROPEA.indexOf(n) % 2 ? "rojo" : "negro")); r.bola.hidden = r.sombra.hidden = true; arte.replaceChildren(r.caja); reposarRueda(r.rotor); }
   if (juego.id === "ruleta") arte.replaceChildren(montarRuleta(arte.firstChild, 12));
   caja.append(arte, el("p", null, DESCRIPCIONES[juego.id] || ""));
   $("tablero").appendChild(caja);
@@ -1789,7 +1671,7 @@ async function iniciar() {
     prepararGacha();
     revisarLogros(false);                       // lee los logros ya conseguidos, sin avisar
     $("entrar").disabled = false;               // la portada solo deja entrar cuando el servidor respondió
-    $("entrar").addEventListener("click", () => { sonar("entrar"); Puertas.cruzar(() => irA("lobby")); });
+    $("entrar").addEventListener("click", () => { sonar("entrar"); Portada.entrar(() => irA("lobby")); });
     $("inicio").addEventListener("click", () => irA("portada"));
     $("volver").addEventListener("click", () => Puertas.cruzar(() => irA("lobby")));
     construirBase();
@@ -1800,12 +1682,13 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v20 · luces";
+const VERSION_FRONTEND = "v21 · noche viva";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();
 prepararLogros();
 construirCrupier();
+Portada.construir();
 Zorro.despertar();
 iluminarCartas();
 construirControlesSonido();

@@ -166,7 +166,7 @@ form.apuesta {
 
 /* ================= Pantallas pequeñas y sin movimiento ================= */
 @media (max-width: 480px) { form.apuesta { margin: 0 -14px !important; } .base-mesa { margin: 14px -14px 0; } }
-@media (max-height: 820px) and (min-width: 761px) {
+@media (max-height: 880px) and (min-width: 761px) {
   form.apuesta { padding: 10px 22px 14px; }
   .ranura { height: 80px; padding-top: 5px; }
   .rapidos { margin-top: 8px; }

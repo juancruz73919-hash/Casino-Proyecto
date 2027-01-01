@@ -64,29 +64,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--oro-claro);
 }
 
 /* ---------- Pantalla de inicio ---------- */
-.portada {
-  position: relative; min-height: 100vh; overflow: hidden; isolation: isolate;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 24px;
-  padding: 72px max(6vw, 24px) 150px;
-  background: linear-gradient(#12081d, #37164f 62%, #7d1f45);
-}
-.portada::after {                               /* seigaiha: olas de laca al pie */
-  content: ""; position: absolute; inset: auto 0 0; height: 108px; z-index: -1;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='36' fill='%23170b22' stroke='%23dcb55c' stroke-opacity='.5'%3E%3Cg id='o'%3E%3Ccircle cy='18' r='35'/%3E%3Ccircle cy='18' r='25'/%3E%3Ccircle cy='18' r='15'/%3E%3Ccircle cy='18' r='5'/%3E%3C/g%3E%3Cuse href='%23o' x='72'/%3E%3Cuse href='%23o' x='36' y='18'/%3E%3Cuse href='%23o' y='36'/%3E%3Cuse href='%23o' x='72' y='36'/%3E%3C/svg%3E") 50% 0 / 72px 36px;
-}
-.portada-centro { grid-area: 1 / 1; }
-.portada-titulo {
-  margin: 0; font-size: clamp(3rem, 7.4vw, 6.4rem); line-height: 1; letter-spacing: -.02em; max-width: 6ch;
-  background: var(--lamina); -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.portada-texto { max-width: 38ch; margin: 22px 0 0; font-size: 1.12rem; line-height: 1.6; }
+.portada-texto { line-height: 1.6; }
 .portada-botones { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
 .entrar { padding: 15px 34px; font-family: var(--serif); font-size: 1.15rem; box-shadow: 0 3px 0 var(--oro-oscuro), 0 12px 26px rgba(0, 0, 0, .4); }
 .entrar:disabled { cursor: default; }
 .gacha-boton { color: #fff6df; background: linear-gradient(#d83350, #a5162f); box-shadow: 0 3px 0 #5f0c1c, 0 12px 26px rgba(0, 0, 0, .4); }
 
 /* Las cinco luces en abanico sobre la luna */
-.portada-cartas { position: relative; grid-area: 1 / 2; justify-self: center; width: min(560px, 100%); aspect-ratio: 1; }
 .portada-cartas::before { content: ""; position: absolute; inset: 4%; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #fff6df, #f3d9a0 70%, #e9bf72); box-shadow: 0 0 110px 20px rgba(245, 200, 130, .38); }
 .portada-cartas .hf { position: absolute; left: 50%; bottom: 21%; width: 31%; transform-origin: 50% 125%; transform: translateX(-50%) rotate(calc(var(--i) * 19deg)); }
 html:not(.sin-movimiento) .portada-cartas .hf { animation: abrir-abanico 1s .15s cubic-bezier(.2, .9, .3, 1) backwards; }
@@ -94,14 +78,6 @@ html:not(.sin-movimiento) .portada-cartas .hf { animation: abrir-abanico 1s .15s
 
 .aviso-movimiento { max-width: 46ch; margin: 24px 0 0; padding: 14px 16px; background: rgba(23, 11, 34, .7); border-left: 3px solid var(--oro); font-size: .95rem; }
 .aviso-movimiento .secundario { display: block; margin: 10px 0 0; padding: 7px 14px; font-size: .92rem; }
-
-@media (max-width: 820px) {
-  .portada { grid-template-columns: 1fr; align-content: start; gap: 8px; padding: 70px 22px 130px; }
-  .portada-cartas { grid-area: 1 / 1; width: min(320px, 82vw); }
-  .portada-centro { grid-area: 2 / 1; }
-  .portada-texto { margin-top: 14px; }
-  .portada-botones { margin-top: 20px; }
-}
 
 /* ---------- Barra superior ---------- */
 .barra {
@@ -801,11 +777,7 @@ main { max-width: 1140px; margin: 0 auto; padding: 26px 18px 56px; }
 /* ================= Mensaje dorado de premio ================= */
 .recompensa { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; overflow: hidden; pointer-events: none; transition: opacity .3s; }
 .recompensa.fuera { opacity: 0; }
-.recompensa.nivel-2 { background: radial-gradient(circle, rgba(23, 11, 34, .72), rgba(23, 11, 34, .2) 75%); }
-.recompensa.nivel-3 { background: radial-gradient(circle, rgba(74, 34, 117, .88), rgba(23, 11, 34, .94)); }
 .premio-rayos { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax; background: conic-gradient(transparent 0.0deg, rgba(255, 240, 200, 0.24) 1.1deg, transparent 2.2deg, transparent 18.7deg, rgba(255, 240, 200, 0.28) 20.8deg, transparent 23.0deg, transparent 29.0deg, rgba(255, 240, 200, 0.42) 31.7deg, transparent 34.5deg, transparent 42.0deg, rgba(255, 240, 200, 0.37) 43.6deg, transparent 45.2deg, transparent 55.6deg, rgba(255, 240, 200, 0.22) 56.6deg, transparent 57.6deg, transparent 72.6deg, rgba(255, 240, 200, 0.29) 73.7deg, transparent 74.8deg, transparent 80.0deg, rgba(255, 240, 200, 0.33) 81.5deg, transparent 83.0deg, transparent 98.8deg, rgba(255, 240, 200, 0.55) 99.7deg, transparent 100.5deg, transparent 108.6deg, rgba(255, 240, 200, 0.33) 109.3deg, transparent 110.1deg, transparent 122.5deg, rgba(255, 240, 200, 0.44) 124.5deg, transparent 126.6deg, transparent 135.6deg, rgba(255, 240, 200, 0.51) 137.3deg, transparent 139.0deg, transparent 151.8deg, rgba(255, 240, 200, 0.22) 153.6deg, transparent 155.5deg, transparent 162.2deg, rgba(255, 240, 200, 0.26) 164.8deg, transparent 167.4deg, transparent 178.3deg, rgba(255, 240, 200, 0.45) 180.9deg, transparent 183.6deg, transparent 195.5deg, rgba(255, 240, 200, 0.32) 198.0deg, transparent 200.5deg, transparent 208.9deg, rgba(255, 240, 200, 0.47) 211.4deg, transparent 213.9deg, transparent 220.5deg, rgba(255, 240, 200, 0.44) 221.3deg, transparent 222.1deg, transparent 235.4deg, rgba(255, 240, 200, 0.37) 238.1deg, transparent 240.7deg, transparent 255.8deg, rgba(255, 240, 200, 0.38) 256.9deg, transparent 257.9deg, transparent 264.7deg, rgba(255, 240, 200, 0.52) 266.4deg, transparent 268.1deg, transparent 273.9deg, rgba(255, 240, 200, 0.27) 275.6deg, transparent 277.3deg, transparent 290.7deg, rgba(255, 240, 200, 0.32) 291.9deg, transparent 293.0deg, transparent 298.1deg, rgba(255, 240, 200, 0.33) 299.3deg, transparent 300.5deg, transparent 310.5deg, rgba(255, 240, 200, 0.26) 312.9deg, transparent 315.3deg, transparent 331.0deg, rgba(255, 240, 200, 0.43) 332.5deg, transparent 333.9deg, transparent 340.9deg, rgba(255, 240, 200, 0.47) 343.6deg, transparent 346.3deg); -webkit-mask: radial-gradient(circle, #000 6%, transparent 24%); mask: radial-gradient(circle, #000 6%, transparent 24%); animation: girar-rayos 26s linear infinite; }
-.nivel-2 .premio-rayos { -webkit-mask-image: radial-gradient(circle, #000 8%, transparent 40%); mask-image: radial-gradient(circle, #000 8%, transparent 40%); }
-.nivel-3 .premio-rayos { -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 66%); mask-image: radial-gradient(circle, #000 20%, transparent 66%); }
 @keyframes girar-rayos { to { transform: rotate(360deg); } }
 .premio-placa {                                 /* una placa de laca con letras de pan de oro */
   position: relative; display: flex; flex-direction: column; align-items: center; min-width: min(420px, 90vw); padding: 20px 44px 22px;
@@ -817,8 +789,6 @@ main { max-width: 1140px; margin: 0 auto; padding: 26px 18px 56px; }
 .premio-titulo { font-family: var(--serif); font-size: 1.6rem; line-height: 1.2; color: var(--oro-claro); }
 .premio-cifra { font-family: var(--serif); font-size: clamp(3rem, 11vw, 4.6rem); line-height: 1.1; font-variant-numeric: tabular-nums; background: var(--lamina); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: lamina 2.4s linear infinite; }
 @keyframes lamina { to { background-position: -200% 0; } }
-.nivel-3 .premio-cifra { font-size: clamp(3.4rem, 14vw, 7rem); }
-.premio-kanji { font-family: var(--pincel); font-size: clamp(4.5rem, 17vw, 9rem); line-height: 1.05; color: #ff4a5f; text-shadow: 0 0 2px #fff0c9, 0 0 34px rgba(255, 190, 90, .8); }
 .koban { position: absolute; top: 0; width: 20px; height: 32px; border-radius: 50%; background: linear-gradient(120deg, #fff3c9, #dcb55c 45%, #a87a2a); box-shadow: inset 0 0 0 2px rgba(120, 82, 20, .55); }
 .sin-movimiento {
   .premio-rayos, .premio-placa, .premio-cifra { animation: none; }

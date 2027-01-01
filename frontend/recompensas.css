@@ -1,14 +1,4 @@
 /* Panel de nivel, racha, cofre y bote; ventanas, doble o nada y fanfarrias */
-.hud { display: grid; grid-template-columns: 1.4fr 1.2fr 1.1fr .9fr; gap: 12px; margin-bottom: 20px; }
-.hud:empty { display: none; }
-.hud .rc-caja {
-  display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; padding: 12px 14px; text-align: left;
-  background: var(--laca); color: var(--texto); border: 1px solid var(--oro-oscuro); border-radius: 8px; box-shadow: none; font-weight: 400;
-}
-.hud button.rc-caja:disabled { opacity: 1; cursor: default; }
-.rc-info { flex: 1; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.rc-info strong { font-family: var(--serif); color: var(--oro-claro); }
-.hud small { font-size: .78rem; opacity: .85; }
 .rc-medalla {
   flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
   background: var(--lamina); color: var(--tinta); font: 800 1.3rem var(--serif); box-shadow: 0 0 0 3px var(--vino);
@@ -17,14 +7,6 @@
 .rc-barra i { display: block; height: 100%; background: var(--lamina); transition: width .6s ease-out; }
 .rc-barra.fuego i { background: linear-gradient(90deg, #ff9d2e, #ff3b30); }
 
-.rc-llama {
-  flex: none; width: 30px; height: 38px; background: #6d5a75;
-  clip-path: path("M15 0C19 9 30 15 30 25A15 13 0 0 1 0 25C0 18 5 15 8 10C9 15 11 17 13 18C11 11 12 5 15 0Z");
-}
-.rc-racha.tibia .rc-llama { background: linear-gradient(#ffd36b, #ff8a2e); }
-.rc-racha.ardiendo { border-color: #ff8a2e; box-shadow: 0 0 18px rgba(255, 110, 40, .55); }
-.rc-racha.ardiendo .rc-llama { background: linear-gradient(#fff3a8, #ff8a2e 50%, #e0261b); animation: rc-llamear .45s ease-in-out infinite alternate; }
-@keyframes rc-llamear { to { transform: scale(1.12, 1.2) skewX(4deg); } }
 body.rc-ardiendo .fieltro { box-shadow: 0 0 0 2px #ff8a2e, 0 0 38px rgba(255, 100, 30, .5), inset 0 0 60px rgba(0, 0, 0, .45); }
 
 .rc-arca {
@@ -33,11 +15,7 @@ body.rc-ardiendo .fieltro { box-shadow: 0 0 0 2px #ff8a2e, 0 0 38px rgba(255, 10
 }
 .rc-arca::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 3px; background: var(--oro); }
 .rc-arca::after { content: ""; position: absolute; left: 50%; top: 8px; width: 9px; height: 11px; margin-left: -4.5px; border-radius: 2px; background: var(--oro-claro); }
-.hud .rc-cofre.listo { border-color: var(--oro-claro); box-shadow: 0 0 18px rgba(245, 223, 163, .5); cursor: pointer; }
-.rc-cofre.listo .rc-arca { animation: rc-temblar 1.2s ease-in-out infinite; }
 @keyframes rc-temblar { 0%, 70%, 100% { transform: rotate(0); } 76%, 88% { transform: rotate(-9deg); } 82%, 94% { transform: rotate(9deg); } }
-.hud .rc-bote { flex-direction: column; justify-content: center; gap: 0; text-align: center; }
-.rc-bote-cifra { font: 800 1.7rem var(--serif); color: var(--oro); }
 .rc-extras { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .rc-rescate { background: linear-gradient(#8ff0b4, #35b36d); box-shadow: 0 2px 0 #1c6b40; }
 .rc-listo { margin: 0; font-weight: 700; color: var(--oro-claro); }
@@ -129,16 +107,10 @@ body.tema-oro .fieltro { background: var(--shippo), radial-gradient(ellipse at 5
 .sin-movimiento .rc-llama, .sin-movimiento .rc-arca, .sin-movimiento .rc-doble, .sin-movimiento .rc-botin,
 .sin-movimiento .rc-naipe, .sin-movimiento .rc-fanfarria, .sin-movimiento .carrete.tension { animation: none !important; }
 
-@media (max-width: 900px) { .hud { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 520px) { .hud { grid-template-columns: 1fr; gap: 8px; } }
 
 /* en una mesa el panel se encoge para dejar sitio al juego */
 
 /* ---------- modo fiebre ---------- */
-.hud { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.hud .rc-fiebre.listo { border-color: #ff5fa2; box-shadow: 0 0 20px rgba(255, 95, 162, .7); cursor: pointer; animation: rc-brillar .7s ease-in-out infinite alternate; }
-@keyframes rc-brillar { to { box-shadow: 0 0 34px 6px rgba(255, 211, 107, .85); } }
-.rc-sello { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--vino); color: var(--oro-claro); font: 800 1.25rem var(--serif); border: 2px solid var(--oro); }
 .rc-barra.fiebre i { background: linear-gradient(90deg, #ff5fa2, #ffd36b, #7be0ff); }
 .rc-fiebre-cartel {
   position: sticky; top: 8px; z-index: 9; display: flex; align-items: center; justify-content: center; gap: 20px; flex-wrap: wrap;
@@ -190,8 +162,6 @@ body.rc-en-fiebre .fieltro { box-shadow: 0 0 0 3px #ffd36b, 0 0 46px 6px rgba(25
 .pt-actual { color: var(--oro); font-weight: 700; }
 
 .sin-movimiento .rc-fiebre, .sin-movimiento .rc-fiebre-cartel, .sin-movimiento .rc-fiebre-cartel strong, .sin-movimiento .jf-sena { animation: none !important; }
-@media (max-width: 1000px) { .hud { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 520px) { .hud { grid-template-columns: 1fr; } }
 
 /* ---------- EXP, multiplicador y subida de nivel ---------- */
 .rc-multi { margin-left: 8px; padding: 0 7px 1px; border-radius: 4px; background: var(--lamina); color: var(--tinta); font-size: .85em; white-space: nowrap; }

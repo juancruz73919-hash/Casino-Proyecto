@@ -50,7 +50,7 @@
 @keyframes luz-sube { from { opacity: 0; transform: scale(.6); } }
 .mesa-dados .mano.gana h3 { position: relative; color: #fff3c9; text-shadow: 0 0 16px rgba(255, 210, 110, .9); } .mesa-dados .mano.cede { opacity: .55; }
 @media (min-width: 1000px) { .dado3d { --lado: 80px; } .mesa-dados .mano .cartas { gap: 34px; min-height: 104px; align-items: center; } }
-@media (min-width: 1000px) and (min-height: 900px) { .dado3d { --lado: 104px; } .mesa-dados .mano .cartas { min-height: 140px; } }
+@media (min-width: 1000px) and (min-height: 1050px) { .dado3d { --lado: 104px; } .mesa-dados .mano .cartas { min-height: 140px; } }
 @media (max-width: 820px) { .dado3d { --lado: 52px; } .mesa-dados .mano .cartas { gap: 18px; min-height: 74px; align-items: center; } }
 
 /* ================= Tragamonedas ================= */
@@ -141,18 +141,16 @@
 .en-espera .arte > .rueda.premios { scale: 1; margin: 10px auto 0; }
 @media (min-width: 1000px) {
   .fieltro[data-juego="ruleta"] .en-espera .rueda.premios { width: clamp(250px, calc(var(--libre) - 118px), 440px); }
-  .pista .via { --alto: clamp(52px, calc((var(--libre) - 92px) / 4), 108px); }
+  .pista .via { --alto: clamp(52px, calc((var(--libre) - 114px) / 4), 108px); }
 }
-.barra .hud :is(.listo, .rc-nivel, .rc-bote) { flex-shrink: 0; }   /* «Abrir cofre» y «¡Encender fiebre!» caben enteros */
 
 /* La barra del festival ocupa su sitio: los juegos se encogen para que siga sin haber que bajar */
 @media (min-width: 1000px) { #festival.en-mesa:not([hidden]) ~ #mesa .fieltro { --libre: calc(100vh - 556px); } }
-@media (min-width: 1000px) and (max-height: 820px) { #festival.en-mesa:not([hidden]) ~ #mesa .fieltro { --libre: calc(100vh - 474px); } #festival.en-mesa:not([hidden]) ~ #mesa .pista .via { --alto: 46px; } }
+@media (min-width: 1000px) and (max-height: 880px) { #festival.en-mesa:not([hidden]) ~ #mesa .fieltro { --libre: calc(100vh - 474px); } #festival.en-mesa:not([hidden]) ~ #mesa .pista .via { --alto: 46px; } }
 @media (min-width: 1000px) {
   .festival.en-mesa { padding-block: 3px; margin-bottom: 10px; } .festival.en-mesa .fs-texto { flex-flow: row wrap; align-items: baseline; gap: 0 14px; } .festival.en-mesa .faroles { margin-bottom: -14px; } .festival.en-mesa .fs-tiempo { line-height: 1.2; }
   #festival.en-mesa:not([hidden]) ~ #mesa .en-espera .rueda.premios { width: clamp(215px, calc(var(--libre) - 78px), 400px); }
 }
-@media (min-width: 1000px) and (max-height: 820px) { #festival.en-mesa:not([hidden]) ~ #mesa :is(.rueda.premios, .en-espera .rueda.premios) { width: 250px; } #festival.en-mesa:not([hidden]) ~ #mesa .dado3d { --lado: 72px; } #festival.en-mesa:not([hidden]) ~ #mesa .mesa-dados .mano .cartas { min-height: 88px; } }
-@media (min-width: 1000px) and (max-height: 820px) { #festival.en-mesa:not([hidden]) ~ #mesa .en-espera .arte > .rueda.premios { width: 222px; margin-top: 2px; } }
-@media (min-width: 821px) and (max-width: 1500px) { .barra .hud:has(.rc-cofre.listo):has(.rc-fiebre.listo) .rc-bote { display: none; } }   /* con todo listo a la vez, el bote cede su sitio */
-@media (max-width: 820px) { .barra .hud :is(.listo, .rc-nivel, .rc-bote) { flex-shrink: 1; } }
+@media (min-width: 1000px) and (max-height: 880px) { #festival.en-mesa:not([hidden]) ~ #mesa :is(.rueda.premios, .en-espera .rueda.premios) { width: 250px; } #festival.en-mesa:not([hidden]) ~ #mesa .dado3d { --lado: 72px; } #festival.en-mesa:not([hidden]) ~ #mesa .mesa-dados .mano .cartas { min-height: 88px; } }
+@media (min-width: 1000px) and (max-height: 880px) { #festival.en-mesa:not([hidden]) ~ #mesa .en-espera .arte > .rueda.premios { width: 222px; margin-top: 2px; } }
+@media (max-width: 820px) { 

@@ -81,6 +81,7 @@ function renderTorre(e, cont) {
 
   const ventana = el("div", "tr-ventana"), cielo = el("div", "tr-cielo"), cuerpo = el("div", "tr-cuerpo");
   cielo.append(el("i", "tr-luna"));
+  const tormenta = crearTormenta(ventana);
   const elegir = (accion) => {
     const h = [...cuerpo.children].find((p) => p.dataset.piso === String(superados + 1));
     if (h) h.querySelector('[data-accion="' + accion + '"]').classList.add("cruje");
@@ -100,18 +101,19 @@ function renderTorre(e, cont) {
   const cima = el("div", "tr-cima");
   cima.append(aleroTorre(), el("i", "tr-perla"));
   cuerpo.append(el("div", "tr-suelo"), ...pisos, cima);
-  ventana.append(cielo, cuerpo);
+  ventana.append(cielo, tormenta.nodo, cuerpo);
 
   const camara = (piso) => {                     // el piso en juego queda en el segundo hueco de la ventana
     cuerpo.style.transform = "translateY(" + Math.max(0, piso - 1) * TORRE_ALTO + "px)";
     cielo.style.transform = "translateY(" + (piso / tabla.length) * 50 + "%)";
+    tormenta.furia(piso / tabla.length);         // cuanto más alto, más tormenta
   };
   const marcar = (n) => {
     escala.querySelectorAll("li").forEach((li) => {
       const p = Number(li.dataset.piso);
       li.className = p <= n ? "hecho" : p === n + 1 && enCurso ? "actual" : "";
     });
-    pisos.forEach((p, k) => p.classList.toggle("activo", enCurso && k === n));
+    pisos.forEach((p, k) => { p.classList.toggle("activo", enCurso && k === n); p.classList.toggle("conquistado", k < n); });
   };
 
   const pie = el("div", "tr-pie");
@@ -161,10 +163,11 @@ function renderTorre(e, cont) {
   return (async () => {
     const elegida = piso.querySelectorAll(".tr-puerta")[ultimo.elegida];
     elegida.classList.add("cruje");
+    Luces.sala(hist.length >= 4 ? "tension" : "accion");
     await pausa(reducir ? 0 : Recompensas.enFiebre() ? 280 : 520);
     abrirPuertas(piso, ultimo);
-    if (murio) { sonar("rugido"); caja.classList.add("tiembla-todo"); }
-    else sonar("portal", { nota: hist.length });
+    if (murio) { sonar("rugido"); caja.classList.add("tiembla-todo"); tormenta.rayo(true); escupirFuego(ventana, elegida); }
+    else { sonar("portal", { nota: hist.length }); abrirLuz(ventana, elegida); }
     await pausa(reducir ? 0 : murio ? 1100 : 560);
     if (!murio) {
       cuerpo.classList.add("sube");
@@ -173,6 +176,7 @@ function renderTorre(e, cont) {
     }
     marcar(superados);
     llenarPie();
+    if (e.terminada) Luces.final(e); else Luces.sala("");
     await pausa(reducir || murio ? 0 : 380);
   })();
 }

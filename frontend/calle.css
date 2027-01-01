@@ -3,14 +3,14 @@
 main:has(#lobby:not([hidden])) { max-width: 1420px; }
 .calle {
   position: relative; overflow: hidden; margin-top: 4px; border: 1px solid var(--oro-oscuro); border-radius: 8px;
-  background: linear-gradient(#7a3a63 300px, #2b1744 520px, #1b0f30);
+  background: linear-gradient(var(--suelo0, #7a3a63) 300px, var(--suelo1, #2b1744) 560px, var(--suelo2, #1b0f30));
 }
 .calle-cielo { position: absolute; left: 0; right: 0; top: 0; height: 300px; } .calle-cielo svg { display: block; width: 100%; height: 100%; }
 .calle .titulo-seccion { position: relative; margin: 0; padding: 20px 26px 0; font-size: 2.1rem; text-shadow: 0 2px 14px rgba(10, 5, 30, .8); }
-.calle .tarjetas { position: relative; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 16px; padding: 92px 8px 0; }
+.calle .tarjetas { position: relative; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 16px; padding: 104px 8px 0; }
 
 .local {
-  position: relative; justify-content: flex-end; margin-bottom: 42px; padding: 0 9px; overflow: visible; text-align: center;
+  position: relative; justify-content: flex-end; margin-bottom: 62px; padding: 0 9px; overflow: visible; text-align: center;
   background: linear-gradient(90deg, rgba(0, 0, 0, .34), transparent 12% 88%, rgba(0, 0, 0, .34)), repeating-linear-gradient(90deg, rgba(0, 0, 0, .15) 0 1px, transparent 1px 17px), var(--muro);
   border: 0; border-radius: 0; box-shadow: none; transition: none;
 }
@@ -33,7 +33,7 @@ main:has(#lobby:not([hidden])) { max-width: 1420px; }
   background: rgba(18, 8, 16, .62); border: solid #1c0d12; border-width: 4px 4px 0;
 }
 .local::after {                                 /* la acera: la luz del escaparate cae sobre las piedras */
-  content: ""; position: absolute; left: -8px; right: -8px; top: 100%; height: 42px;
+  content: ""; position: absolute; left: -8px; right: -8px; top: 100%; height: 62px;
   background: radial-gradient(ellipse 60% 100% at 50% 0, rgba(255, 200, 110, .5), transparent 74%), linear-gradient(transparent 47%, rgba(0, 0, 0, .4) 47% 52%, transparent 52%), repeating-linear-gradient(90deg, transparent 0 33px, rgba(0, 0, 0, .34) 33px 35px), linear-gradient(#6b6078, #40384f);
   border-top: 3px solid #8b7f99;
 }
@@ -63,7 +63,7 @@ main:has(#lobby:not([hidden])) { max-width: 1420px; }
   .local:nth-child(n+5) { margin-top: 84px; }
 }
 @media (max-width: 760px) {
-  .calle .tarjetas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; padding: 88px 7px 0; }
+  .calle .tarjetas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; padding: 96px 7px 0; }
   .local:nth-child(n+3) { margin-top: 82px; }
   .calle .titulo-seccion { padding: 14px 16px 0; font-size: 1.6rem; }
   .local .arte { height: 124px; } .local .nombre { font-size: 1rem; }
@@ -71,3 +71,30 @@ main:has(#lobby:not([hidden])) { max-width: 1420px; }
   .arte-gacha .hf { width: 62px; margin-left: -31px; top: 16px; } .arte-tienda .tanuki { width: 150px; }
 }
 .sin-movimiento :is(.farol-local, .arte-gacha .hf) { animation: none !important; transition: none; }
+
+/* ================= La calle viva ================= */
+.calle-meta { position: relative; display: inline-block; margin: 3px 0 0 26px; padding: 3px 12px; font-size: .9rem; color: #fff3d6; background: rgba(16, 7, 24, .62); border-radius: 4px; }
+.calle:is([data-hora="dia"], [data-hora="amanecer"]) .local::after { filter: brightness(1.35) saturate(.8); } .calle[data-hora="atardecer"] .local::after { filter: brightness(1.12) sepia(.25); }
+.calle[data-hora="dia"] .local { background: linear-gradient(90deg, rgba(0, 0, 0, .2), transparent 12% 88%, rgba(0, 0, 0, .2)), repeating-linear-gradient(90deg, rgba(0, 0, 0, .13) 0 1px, transparent 1px 17px), color-mix(in srgb, var(--muro) 78%, #ffe9c9); } .calle[data-hora="dia"] .local .arte { filter: brightness(1); }
+.calle.con-faroles:not([data-hora="dia"]) .farol-local { background: radial-gradient(#fff3c9, #ffb84d 62%, #e0761b); box-shadow: 0 0 18px 3px rgba(255, 190, 90, .6); animation: farol 2.6s ease-in-out infinite alternate; } .con-faroles .local:nth-child(odd) .farol-local { animation-delay: -1.1s; }
+.nube-va { animation: nube-va 90s linear infinite alternate; } @keyframes nube-va { from { transform: translateX(-46px); } to { transform: translateX(66px); } }
+.mejora-calle.recien { animation: mejora-llega 2.6s ease-out; transform-box: fill-box; transform-origin: 50% 100%; } @keyframes mejora-llega { 0% { transform: scaleY(0); filter: brightness(3); } 34% { transform: scaleY(1.07); } 50% { transform: none; filter: brightness(2.2) drop-shadow(0 0 16px #ffd766); } 100% { filter: none; } }
+
+.paseo { position: absolute; left: 0; right: 0; height: 62px; overflow: hidden; pointer-events: none; }
+.paseante { position: absolute; left: 0; width: 34px; height: 49px; animation: pasea var(--d) var(--e) linear infinite; } .paseante.vuelve { animation-direction: reverse; } .paseante.vuelve svg { transform: scaleX(-1); }
+.paseante svg { display: block; width: 100%; height: 100%; overflow: visible; } .paseante:nth-of-type(3n) { width: 27px; height: 39px; }
+@keyframes pasea { from { transform: translateX(-70px); } to { transform: translateX(calc(var(--w) + 40px)); } }
+.pierna { transform-box: fill-box; transform-origin: 50% 0; animation: pierna .46s ease-in-out infinite alternate; } .pierna.otra { animation-direction: alternate-reverse; } @keyframes pierna { from { transform: rotate(-21deg); } to { transform: rotate(21deg); } }
+.charco { position: absolute; bottom: calc(5px + mod(var(--i), 3) * 13px); height: 15px; border-radius: 50%; background: radial-gradient(ellipse 30% 80% at 36% 40%, rgba(255, 190, 100, .85), transparent), radial-gradient(ellipse 26% 70% at 70% 52%, rgba(240, 90, 120, .6), transparent), linear-gradient(rgba(150, 175, 225, .62), rgba(60, 70, 120, .72)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4); }
+.charco::before, .charco::after { content: ""; position: absolute; left: 30%; top: 50%; width: 30px; height: 9px; margin: -4px -15px; border: 1.3px solid rgba(235, 242, 255, .85); border-radius: 50%; animation: onda-charco 1.3s calc(var(--i) * -.37s) ease-out infinite; } .charco::after { left: 68%; animation-delay: calc(var(--i) * -.37s - .7s); } @keyframes onda-charco { from { transform: scale(.1); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+
+.tiempo { position: absolute; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
+.tiempo.lluvia { background: rgba(20, 28, 70, .13); } .tiempo.lluvia i { position: absolute; inset: -260px -60px 0; opacity: .5; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='260' stroke='%23dfe9ff' stroke-linecap='round'%3E%3Cpath d='M20 10l-5 30M74 60l-4 24M130 22l-5 32M176 90l-4 26M44 130l-5 30M104 150l-4 24M158 176l-5 32M22 204l-4 22M84 222l-4 26M190 20l-3 18' stroke-width='1.3' opacity='.8'/%3E%3C/svg%3E") 0 0 / 200px 260px; animation: llueve .62s linear infinite; }
+.tiempo.lluvia i + i { opacity: .3; background-size: 290px 377px; animation: llueve2 .7s linear infinite; } @keyframes llueve { to { transform: translate(-43px, 260px); } } @keyframes llueve2 { from { transform: translateY(-120px); } to { transform: translate(-62px, 257px); } }
+.petalo { position: absolute; top: -20px; width: calc(15px * var(--t)); height: calc(11px * var(--t)); border-radius: 90% 10% 70% 30%; background: linear-gradient(120deg, #ffe3ea, #f59ab4); animation: petalo-cae var(--d) var(--e) linear infinite; } @keyframes petalo-cae { 25% { transform: translate(-50px, 400px) rotate(190deg) rotateX(60deg); } 50% { transform: translate(-20px, 800px) rotate(330deg); } 75% { transform: translate(-90px, 1200px) rotate(520deg) rotateX(60deg); } to { transform: translate(-70px, 1620px) rotate(700deg); } }
+@media (max-width: 760px) { .calle-meta { margin-left: 16px; margin-right: 16px; font-size: .84rem; } .tiempo .petalo:nth-child(n+10) { display: none; } }
+.sin-movimiento :is(.nube-va, .mejora-calle, .paseante, .pierna, .charco::before, .charco::after) { animation: none !important; } .sin-movimiento .paseante { transform: translateX(calc(var(--w) * .3)); } .sin-movimiento .paseante:nth-of-type(2n) { transform: translateX(calc(var(--w) * .72)); } .sin-movimiento .paseante:nth-of-type(n+3) { display: none; }
+@media (max-width: 760px) {                     /* en el teléfono el título va encima del cielo, no delante del castillo */
+  .calle-cielo { top: 78px; } .calle { background: linear-gradient(var(--cielo0, #10163d) 80px, var(--suelo0, #7a3a63) 378px, var(--suelo1, #2b1744) 640px, var(--suelo2, #1b0f30)); } .calle .tarjetas { padding-top: 178px; }
+}
+.sin-movimiento .charco::before, .sin-movimiento .charco::after { animation: none !important; opacity: .5; transform: scale(.7); }

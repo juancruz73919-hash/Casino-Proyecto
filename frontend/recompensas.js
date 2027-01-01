@@ -55,61 +55,40 @@ const Recompensas = (() => {
     if (!hud || !datos) return;
     hud.replaceChildren();
 
-    const nivel = boton("rc-caja rc-nivel", "", abrirNiveles);
-    nivel.appendChild(el("span", "rc-medalla", String(datos.nivel)));
-    const info = el("span", "rc-info");
-    const nombre = el("strong", null, "Nivel " + datos.nivel);
+    // pieza + texto. En la mesa el texto se reduce a lo que importa (ver panel.css)
+    const armar = (caja, pieza, titulo, detalle, progreso) => {
+      const info = el("span", "rc-info");
+      info.append(typeof titulo === "string" ? el("strong", null, titulo) : titulo, ...(progreso ? [progreso] : []), typeof detalle === "string" ? el("small", null, detalle) : detalle);
+      caja.append(pieza, info);
+      hud.appendChild(caja);
+      return caja;
+    };
+    const nombre = el("strong", null, "Nivel " + datos.nivel), faltan = el("small", null, "Faltan " + num(datos.xpSiguiente - datos.xp) + " EXP");
     nombre.appendChild(el("span", "rc-titulo", ", " + datos.titulo));
     if (datos.multiplicador > 100) nombre.appendChild(el("span", "rc-multi", veces(datos.multiplicador)));
-    info.appendChild(nombre);
-    const barraXp = barra(datos.xp, datos.xpSiguiente);
-    info.appendChild(barraXp);
-    info.appendChild(el("small", null, "Faltan " + num(datos.xpSiguiente - datos.xp) + " EXP"));
-    info.lastChild.appendChild(el("span", "rc-titulo", " para el nivel " + (datos.nivel + 1)));
-    nivel.appendChild(info);
-    hud.appendChild(nivel);
-    animarXp(barraXp.firstChild, nivel);
+    faltan.appendChild(el("span", "rc-titulo", " para el nivel " + (datos.nivel + 1)));
+    const barraXp = barra(datos.xp, datos.xpSiguiente), aro = Piezas.medalla(datos.nivel, datos.xp / datos.xpSiguiente);
+    const nivel = armar(boton("rc-caja rc-nivel", "", abrirNiveles), aro, nombre, faltan, barraXp);
+    animarXp(barraXp.firstChild, nivel, aro);
 
-    const racha = el("div", "rc-caja rc-racha" + (datos.racha >= 3 ? " ardiendo" : datos.racha >= 2 ? " tibia" : ""));
-    racha.appendChild(el("span", "rc-llama"));
-    const r = el("span", "rc-info");
-    r.appendChild(el("strong", null, datos.racha >= 2 ? "Racha de " + datos.racha : "Racha caliente"));
-    r.appendChild(barra(Math.min(datos.racha, 5), 5, "fuego"));
-    r.appendChild(el("small", null, datos.bonoRacha ? "+" + datos.bonoRacha + " % en lo que ganes" : "Gana 2 seguidas para encenderla"));
-    racha.title = r.textContent;
-    racha.appendChild(r);
-    hud.appendChild(racha);
+    const racha = armar(el("div", "rc-caja rc-racha" + (datos.racha >= 3 ? " ardiendo" : datos.racha >= 2 ? " tibia" : "")), Piezas.llama(datos.racha),
+      datos.racha >= 2 ? "Racha de " + datos.racha : "Racha caliente", datos.bonoRacha ? "+" + datos.bonoRacha + " % en lo que ganes" : "Gana 2 seguidas para encenderla");
+    racha.title = racha.textContent;
 
-    const cofre = boton("rc-caja rc-cofre" + (datos.cofres ? " listo" : ""), "", abrirCofre);
+    const cofre = armar(boton("rc-caja rc-cofre" + (datos.cofres ? " listo" : ""), "", abrirCofre), Piezas.cofre(datos.rondasCofre / datos.rondasPorCofre, datos.cofres > 0),
+      datos.cofres ? (datos.cofres > 1 ? "Abrir cofre (" + datos.cofres + ")" : "Abrir cofre") : "Próximo cofre", datos.rondasCofre + " de " + datos.rondasPorCofre + " partidas", barra(datos.rondasCofre, datos.rondasPorCofre));
     cofre.disabled = !datos.cofres;
-    cofre.appendChild(el("span", "rc-arca"));
-    const c = el("span", "rc-info");
-    c.appendChild(el("strong", null, datos.cofres ? (datos.cofres > 1 ? "Abrir cofre (" + datos.cofres + ")" : "Abrir cofre") : "Próximo cofre"));
-    c.appendChild(barra(datos.rondasCofre, datos.rondasPorCofre));
     cofre.title = "Cofre: " + datos.rondasCofre + " de " + datos.rondasPorCofre + " partidas";
-    c.appendChild(el("small", null, datos.rondasCofre + " de " + datos.rondasPorCofre + " partidas"));
-    cofre.appendChild(c);
-    hud.appendChild(cofre);
-
-    const bote = el("div", "rc-caja rc-bote");
-    bote.appendChild(el("small", null, "Bote acumulado"));
-    bote.appendChild(el("strong", "rc-bote-cifra", num(datos.bote)));
-    bote.appendChild(el("small", null, "Más apuesta, más opciones"));
 
     const f = datos.fiebre, lista = f.carga >= 100 && !enFiebre();
-    const fiebre = boton("rc-caja rc-fiebre" + (lista ? " listo" : ""), "", encenderFiebre);
+    const fiebre = armar(boton("rc-caja rc-fiebre" + (lista ? " listo" : ""), "", encenderFiebre), Piezas.termometro(f.carga / 100, lista || enFiebre()),
+      enFiebre() ? "¡En fiebre!" : lista ? "¡Encender fiebre!" : "Modo fiebre", "Ganancias " + veces(f.centesimas) + " por " + f.duracion / 1000 + " s", barra(f.carga, 100, "fiebre"));
     fiebre.disabled = !lista;
-    const sello = el("span", "rc-sello", "熱");
-    sello.lang = "ja";
-    sello.setAttribute("aria-hidden", "true");
-    fiebre.appendChild(sello);
-    const fi = el("span", "rc-info");
-    fi.appendChild(el("strong", null, enFiebre() ? "¡En fiebre!" : lista ? "¡Encender fiebre!" : "Modo fiebre"));
-    fi.appendChild(barra(f.carga, 100, "fiebre"));
-    fi.appendChild(el("small", null, "Ganancias " + veces(f.centesimas) + " por " + f.duracion / 1000 + " s, hasta +" + num(f.tope)));
-    fiebre.title = "Modo fiebre: " + f.carga + " %";
-    fiebre.appendChild(fi);
-    hud.append(fiebre, bote);
+    fiebre.title = "Modo fiebre: " + f.carga + " %, hasta +" + num(f.tope);
+
+    const bote = el("div", "rc-caja rc-bote");
+    bote.append(el("small", null, "Bote acumulado"), Piezas.marcador(datos.bote), el("small", null, "Más apuesta, más opciones"));
+    hud.appendChild(bote);
 
     const extras = el("div", "rc-extras");
     const diaria = boton("rc-diaria", datos.ruleta.disponible ? "Ruleta diaria gratis" : "Ruleta diaria: vuelve mañana", abrirRuleta);
@@ -120,6 +99,7 @@ const Recompensas = (() => {
     extras.appendChild(Misiones.boton());
     if (datos.rescate.disponible) extras.appendChild(botonRescate());
     hud.appendChild(extras);
+    Calle.vestir(datos.nivel);
     document.body.classList.toggle("rc-ardiendo", datos.racha >= 3);
     try { Sonido.intensidad(enFiebre() ? 3 : datos.racha >= 5 ? 2 : datos.racha >= 3 ? 1 : 0); } catch (e) { /* sin audio */ }
   }
@@ -128,16 +108,20 @@ const Recompensas = (() => {
   const veces = (c) => "×" + (c / 100).toLocaleString("es", { maximumFractionDigits: 2 });
 
   // La barra crece desde donde estaba la última vez; si subiste de nivel, empieza de cero y la medalla salta
-  function animarXp(relleno, caja) {
+  function animarXp(relleno, caja, aro) {
     const antes = xpVisto, llegada = relleno.style.width;
     xpVisto = { nivel: datos.nivel, xp: datos.xp, ancho: llegada };
     if (!antes || reducir || (antes.nivel === datos.nivel && antes.xp === datos.xp)) return;
     if (antes.nivel !== datos.nivel) caja.classList.add("subio");
     relleno.style.transition = "none";
-    relleno.style.width = antes.nivel === datos.nivel ? antes.ancho : "0%";
-    void relleno.offsetWidth;
-    relleno.style.transition = "";
+    const desde = antes.nivel === datos.nivel ? antes.ancho : "0%";
+    relleno.style.width = desde;
+    aro.style.transition = "none";
+    aro.style.setProperty("--p", desde);
+    void aro.offsetWidth;
+    relleno.style.transition = aro.style.transition = "";
     relleno.style.width = llegada;
+    aro.style.setProperty("--p", llegada);
     caja.classList.add("creciendo");
   }
 
@@ -202,6 +186,7 @@ const Recompensas = (() => {
      n.multiplicador !== n.multiplicadorAntes && ["Tus ganancias", veces(n.multiplicadorAntes) + " → " + veces(n.multiplicador)],
      n.nuevoLimite && ["Apuesta máxima", num(Math.min(n.nuevoLimite, limiteCasino))],
      tema && ["Mesa nueva", tema.nombre],
+     Calle.mejoraDe(n.nivel) && ["Tu calle gana", Calle.mejoraDe(n.nivel)],
      n.jefe && ["Reto", "El zorro te espera"]].filter(Boolean).forEach(([que, cuanto], i) => {
       const li = el("li");
       li.style.setProperty("--i", String(i));
@@ -223,6 +208,7 @@ const Recompensas = (() => {
     const quedan = finFiebre - Date.now();
     let cartel = $("rc-fiebre-cartel");
     document.body.classList.toggle("rc-en-fiebre", quedan > 0);
+    SalaFiebre.vestir(quedan, datos && quedan > datos.fiebre.duracion - 1500);   // la onda, solo al encenderla
     if (quedan <= 0) {
       clearInterval(relojFiebre);
       relojFiebre = null;
@@ -617,11 +603,11 @@ const Recompensas = (() => {
       quitarTras(celebrarNivel(n), 4200);
       return;
     } else if (n.tipo === "bote") {
-      titulo = "¡Te llevaste el bote!";
-      cifra = "+" + num(n.monto);
-      detalle = "El bote vuelve a empezar";
       sonar("nivel");
       sonar("ganar", { intensidad: 3 });
+      const ms = mostrarPremio(n.monto, 0, { nivel: 3, titulo: "¡Te llevaste el bote!", detalle: "El bote vuelve a empezar" });
+      setTimeout(() => { mostrando = false; siguiente(); }, ms);
+      return;
     } else if (n.tipo === "fiebre") {
       titulo = "Fiebre " + veces(n.centesimas);
       cifra = "+" + num(n.monto);
@@ -658,16 +644,14 @@ const Recompensas = (() => {
       detalle = "Ábrelo en el panel de arriba";
       sonar("cofre");
     }
-    const grande = n.tipo === "bote";
-    const caja = el("div", clase + (grande ? " grande" : ""));
+    const caja = el("div", clase);
     caja.setAttribute("role", "status");
     if (n.tipo === "maestriaNivel") caja.appendChild(Progreso.medalla(n));
     caja.appendChild(el("strong", "rc-f-titulo", titulo));
     if (cifra) caja.appendChild(el("span", "rc-f-cifra", cifra));
     caja.appendChild(el("span", null, detalle));
     document.body.appendChild(caja);
-    if (grande && !reducir) lloverMonedas(caja, 40, 3000);
-    quitarTras(caja, grande ? 2800 : n.tipo === "festivalNuevo" || n.tipo === "maestriaNivel" ? 2600 : enFiebre() ? 900 : 1600);
+    quitarTras(caja, n.tipo === "festivalNuevo" || n.tipo === "maestriaNivel" ? 2600 : enFiebre() ? 900 : 1600);
   }
 
   function quitarTras(caja, ms) {

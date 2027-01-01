@@ -135,6 +135,11 @@ const Sonido = (() => {
     hito(c, o, t) {
       [784, 1175, 1568].forEach((f, i) => tono(c, o, t + i * 0.05, { f, tipo: "triangle", dur: 0.5, vol: 0.14 }));
     },
+    // un fuego artificial que se abre
+    petardo(c, o, t) {
+      golpe(c, o, t, { tipo: "lowpass", f: 900, f2: 90, dur: 0.4, vol: 0.3 });
+      for (let i = 0; i < 6; i++) golpe(c, o, t + 0.1 + Math.random() * 0.4, { tipo: "highpass", f: 4200, dur: 0.03, vol: 0.06 });
+    },
     // la foto de la llegada
     foto(c, o, t) {
       golpe(c, o, t, { tipo: "highpass", f: 3800, f2: 900, dur: 0.07, vol: 0.4 });

@@ -177,6 +177,7 @@ class Estanque {
     this.linea = null; this.sombra = null; this.tension = 0; this.luz = 0;
     this.fondo = this.capa((g) => this.pintarFondo(g));
     this.hojas = this.capa((g) => this.pintarHojas(g));
+    this.noche = crearNoche();
     this.petalos = Array.from({ length: 9 }, () => ({ x: Math.random() * 900, y: Math.random() * 400, a: Math.random() * 7, v: 5 + Math.random() * 7 }));
     this.poner(especies);
   }
@@ -194,7 +195,7 @@ class Estanque {
   }
   pintarFondo(g) {
     const agua = g.createRadialGradient(450, 190, 40, 450, 200, 520);
-    agua.addColorStop(0, "#2f8a8c"); agua.addColorStop(0.55, "#17595f"); agua.addColorStop(1, "#0a2c36");
+    agua.addColorStop(0, "#246c86"); agua.addColorStop(0.5, "#123f62"); agua.addColorStop(1, "#071a33");
     g.fillStyle = agua;
     g.fillRect(0, 0, 900, 400);
     g.fillStyle = "rgba(6, 32, 38, .35)";        // piedras del fondo
@@ -284,6 +285,7 @@ class Estanque {
     const g = this.g;
     g.setTransform(this.k, 0, 0, this.k, 0, 0);
     g.drawImage(this.fondo, 0, 0, 900, 400);
+    this.noche.luna(g, t);
     this.peces.forEach((p) => { this.mover(p, dt, t); pintarPez(g, p.id, p.x + 10, p.y + 16, p.a, p.largo, p.fase, "rgba(4, 26, 32, .35)"); });
     if (this.luz > 0) {
       const l = this.linea || { x: 450, y: 200 }, r = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, 190);
@@ -292,13 +294,15 @@ class Estanque {
     }
     this.peces.forEach((p) => pintarPez(g, p.id, p.x, p.y, p.a, p.largo, p.fase));
     if (this.sombra) pintarPez(g, "koi_kohaku", this.sombra.x, this.sombra.y, this.sombra.a, 118, t * (1 + this.tension * 3), "rgba(3, 18, 24, .72)");
-    g.strokeStyle = "rgba(210, 255, 250, .1)";   // reflejos del sol en el agua
+    g.strokeStyle = "rgba(200, 226, 255, .1)";   // el vaivén del agua
     g.lineWidth = 2.4;
     for (let i = 0; i < 7; i++) { g.beginPath(); for (let x = 0; x <= 900; x += 45) g.lineTo(x, 40 + i * 54 + Math.sin(x * 0.013 + t * 0.9 + i * 1.7) * 13); g.stroke(); }
     this.ondas = this.ondas.filter((o) => (o.vida += dt) < 1.3 + o.retraso);
     this.ondas.forEach((o) => { const f = (o.vida - o.retraso) / 1.2; if (f <= 0 || f >= 1) return; g.strokeStyle = "rgba(235, 255, 252, " + 0.65 * (1 - f) + ")"; g.lineWidth = 2.6; g.beginPath(); g.ellipse(o.x, o.y, o.r + o.max * f, (o.r + o.max * f) * 0.62, 0, 0, 7); g.stroke(); });
     g.drawImage(this.hojas, 0, 0, 900, 400);
     this.petalos.forEach((p) => { p.x += p.v * dt; p.a += dt * 0.3; if (p.x > 910) p.x = -10; g.save(); g.translate(p.x, p.y + Math.sin(t + p.v) * 5); g.rotate(p.a); g.fillStyle = "#ffc4d4"; g.beginPath(); g.ellipse(0, 0, 7, 4, 0, 0, 7); g.fill(); g.restore(); });
+    if (Math.random() < dt * 0.5) { const p = this.peces[Math.floor(Math.random() * this.peces.length)]; if (p) this.ondas.push({ x: p.x, y: p.y, r: 2, retraso: 0, vida: 0, max: 26 }); }   // un pez roza la superficie
+    this.noche.luces(g, t, dt, this.luz > 0.05 ? this.linea : null);
     if (this.conCana) this.pintarCana(g, t);
     this.gotas = this.gotas.filter((o) => (o.vida += dt) < 0.7);
     this.gotas.forEach((o) => { o.vy += 330 * dt; o.x += o.vx * dt; o.y += o.vy * dt; g.fillStyle = "rgba(230, 252, 255, " + (1 - o.vida / 0.7) + ")"; g.beginPath(); g.arc(o.x, o.y, 3.2, 0, 7); g.fill(); });

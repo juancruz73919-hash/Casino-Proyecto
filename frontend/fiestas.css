@@ -1,0 +1,26 @@
+/* Premios por niveles y la sala en fiebre */
+.recompensa.nivel-2 { background: radial-gradient(circle, rgba(36, 12, 44, .62), rgba(12, 4, 20, .86)); animation: fiesta-entra .3s ease-out; }
+.recompensa.nivel-3 { background: radial-gradient(circle, rgba(86, 24, 60, .82), rgba(8, 2, 14, .96) 78%); animation: fiesta-entra .3s ease-out; } @keyframes fiesta-entra { from { opacity: 0; } }
+.nivel-2 .premio-rayos { -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 48%); mask-image: radial-gradient(circle, #000 12%, transparent 48%); }
+.nivel-3 .premio-rayos { -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 66%); mask-image: radial-gradient(circle, #000 20%, transparent 66%); animation-duration: 16s; }
+.premio-centro { position: relative; z-index: 7; display: flex; flex-direction: column; align-items: center; } .recompensa > .chispas { z-index: 5; } .recompensa .koban { z-index: 8; }
+.nivel-3 .premio-cifra { font-size: clamp(3.2rem, 12vw, 6.6rem); }
+.nivel-2 .premio-placa { box-shadow: 0 0 0 2px var(--oro), 0 0 0 9px #7d1230, 0 0 0 11px var(--oro-claro), 0 0 90px 10px rgba(255, 205, 110, .7); }
+.nivel-3 .premio-placa { padding: 22px 60px 26px; background: linear-gradient(#5b1228, #2a0714); box-shadow: 0 0 0 3px #fff3c9, 0 0 0 11px #a5162f, 0 0 0 14px var(--oro), 0 0 0 20px var(--laca), 0 0 0 22px var(--oro), 0 0 150px 30px rgba(255, 190, 80, .8); animation: placa-legendaria .6s .75s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+@keyframes placa-legendaria { from { transform: scaleX(0); opacity: 0; } }
+.nivel-3 .premio-titulo { font-size: 2rem; }
+.recompensa .premio-kanji { position: absolute; z-index: 4; left: 0; right: 0; top: 50%; margin-top: -.62em; text-align: center; font-family: var(--pincel); font-size: min(34vw, 62vh); line-height: 1.05; white-space: nowrap; color: #e8344f; opacity: .34; text-shadow: 0 0 60px rgba(255, 120, 80, .9); animation: kanji-golpe 1.05s cubic-bezier(.5, 0, .3, 1); }
+@keyframes kanji-golpe { 0% { transform: scale(3.2); opacity: 0; } 41% { transform: scale(1); opacity: 1; color: #ff5a6a; } 72% { opacity: 1; } 100% { opacity: .34; } }
+.premio-zorro { position: relative; z-index: 1; height: 128px; margin-bottom: -9px; animation: zorro-asoma .5s .3s cubic-bezier(.2, 1.5, .4, 1) backwards; } @keyframes zorro-asoma { from { transform: translateY(125px) scaleY(.6); opacity: 0; } }
+.premio-zorro .crupier-busto { width: 186px; height: 140px; } .premio-placa { z-index: 2; }
+.nivel-3 .premio-zorro { margin-bottom: 9px; animation-delay: 1s; } .premio-zorro.baila .crupier-busto { position: relative; z-index: 1; transform-origin: 50% 100%; animation: zorro-baila .44s ease-in-out infinite alternate; } @keyframes zorro-baila { from { transform: rotate(-5deg) translateY(0); } to { transform: rotate(5deg) translateY(-7px); } }
+.abanico-fiesta { position: absolute; bottom: 10px; width: 122px; transform-origin: 50% 90%; animation: abanico-agita .44s ease-in-out infinite alternate; } .abanico-fiesta:nth-child(1) { left: -76px; --a: -30deg; } .abanico-fiesta:nth-child(2) { right: -76px; --a: 30deg; } @keyframes abanico-agita { from { transform: rotate(calc(var(--a) - 13deg)); } to { transform: rotate(calc(var(--a) + 13deg)); } }
+@media (max-width: 600px) { .nivel-3 .premio-placa { padding: 18px 26px 20px; min-width: 76vw; } .nivel-3 .premio-titulo { font-size: 1.5rem; } .abanico-fiesta { width: 84px; } .abanico-fiesta:nth-child(1) { left: -46px; } .abanico-fiesta:nth-child(2) { right: -46px; } }
+
+.fiebre-capa { position: fixed; z-index: 30; inset: 0; pointer-events: none; overflow: hidden; transition: opacity .8s; animation: fiesta-entra .8s ease-out; } .fiebre-capa.fuera { opacity: 0; }
+.fiebre-capa::before { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 90px 8px rgba(255, 84, 60, .55), inset 0 0 26px rgba(255, 196, 90, .7); animation: marco-late 1s ease-in-out infinite alternate; } @keyframes marco-late { to { opacity: .55; } }
+.fiebre-capa .llamas { width: 100%; height: 100%; mix-blend-mode: screen; opacity: .85; filter: blur(1px); }
+.fiebre-onda { position: absolute; left: 50%; top: 50%; width: 40vmax; height: 40vmax; margin: -20vmax; border-radius: 50%; background: radial-gradient(transparent 52%, rgba(255, 180, 80, .9) 62%, rgba(255, 80, 110, .55) 68%, transparent 71%); animation: onda-fiebre 1.2s cubic-bezier(.15, .6, .4, 1) forwards; } @keyframes onda-fiebre { from { transform: scale(.05); opacity: 1; } to { transform: scale(5); opacity: 0; } }
+.rc-en-fiebre .lugar .escena { filter: saturate(1.55) contrast(1.06) hue-rotate(-12deg) brightness(1.06); transition: filter .8s; } .rc-en-fiebre .focos { --foco: 255, 120, 90 !important; opacity: .75; } .rc-en-fiebre .calle { filter: saturate(1.3) hue-rotate(-10deg); }
+.sin-movimiento :is(.recompensa, .premio-centro *, .premio-kanji, .fiebre-capa, .fiebre-capa::before) { animation: none !important; }
+.sin-movimiento .fiebre-capa::before { animation: none !important; }
