@@ -265,7 +265,8 @@ const Escenas = (() => {
     const fieltro = document.querySelector(".fieltro");
     let capa = fieltro.querySelector(".lugar");
     if (!capa) { capa = el("div", "lugar"); fieltro.prepend(capa); }
-    if (fieltro.dataset.juego !== id) { capa.replaceChildren(crear(id), el("div", "tablon")); fieltro.dataset.juego = id; }
+    if (fieltro.dataset.juego !== id) { capa.replaceChildren(crear(id), el("div", "tablon")); fieltro.dataset.juego = id; Luces.montar(capa, id); }
+    capa.querySelector(".escena").style.transform = "";
     document.body.dataset.lugar = id;
     if ($("crupier")) $("crupier").style.top = "";
     if (!medidor) {                                    // la bandeja mide distinto en cada pantalla: el CSS la necesita exacta
@@ -302,7 +303,7 @@ const Puertas = (() => {
     marco.setAttribute("aria-hidden", "true");
     marco.append(hoja("izq"), hoja("der"));
     document.body.appendChild(marco);
-    sonar("puerta");
+    sonar("corrediza");
     setTimeout(() => {
       try { cambiar(); } finally {
         requestAnimationFrame(() => marco.classList.add("abre"));

@@ -120,10 +120,26 @@ const Sonido = (() => {
       [1047, 1319, 1568].forEach((f) => tono(c, o, t + 0.5, { f, tipo: "triangle", dur: 0.9, vol: 0.13 }));
     },
     // la puerta corrediza: madera que se desliza y golpea
-    puerta(c, o, t) {
+    corrediza(c, o, t) {
       golpe(c, o, t, { tipo: "bandpass", f: 700, f2: 1500, dur: 0.26, vol: 0.11 });
       golpe(c, o, t + 0.27, { tipo: "lowpass", f: 500, f2: 120, dur: 0.09, vol: 0.34 });
       golpe(c, o, t + 0.36, { tipo: "bandpass", f: 1500, f2: 600, dur: 0.38, vol: 0.09 });
+    },
+    // la lengüeta de la ruleta contra una clavija
+    clavija(c, o, t, op) {
+      const v = 0.3 * (op.fuerza || 0.6);
+      golpe(c, o, t, { f: 2100, q: 4, dur: 0.02, vol: v * 0.6 });
+      tono(c, o, t, { f: 1250, f2: 900, dur: 0.035, vol: v * 0.5 });
+    },
+    // un punto alto: el cohete pasa de ×2, ×5… o la rueda cae en premio
+    hito(c, o, t) {
+      [784, 1175, 1568].forEach((f, i) => tono(c, o, t + i * 0.05, { f, tipo: "triangle", dur: 0.5, vol: 0.14 }));
+    },
+    // la foto de la llegada
+    foto(c, o, t) {
+      golpe(c, o, t, { tipo: "highpass", f: 3800, f2: 900, dur: 0.07, vol: 0.4 });
+      golpe(c, o, t + 0.1, { tipo: "highpass", f: 2600, dur: 0.05, vol: 0.25 });
+      [659, 988].forEach((f, i) => tono(c, o, t + 0.14 + i * 0.09, { f, tipo: "triangle", dur: 0.4, vol: 0.14 }));
     },
     // una mejora del árbol: un arpa breve y pétalos al viento
     florecer(c, o, t) {

@@ -617,91 +617,11 @@ function dado(n) {
   return d;
 }
 
-function renderDados(e, cont) {
-  const d = e ? e.datos : {};
-  const mesa = el("div", "mesa-juego mesa-dados");
-  mesa.appendChild(fila("casa", "Casa" + (d.totalCasa !== undefined ? " · " + d.totalCasa : ""), (d.casa || []).map(dado), HUECO_DADO));
-  mesa.appendChild(fila("jugador", "Tú" + (d.totalJugador !== undefined ? " · " + d.totalJugador : ""), (d.jugador || []).map(dado), HUECO_DADO));
-  cont.appendChild(mesa);
-}
 
 /* ---------- Tragamonedas ---------- */
-const SIMBOLOS_SLOT = { CEREZA: "🍒", LIMON: "🍋", CAMPANA: "🔔", ESTRELLA: "⭐", SIETE: "7" };
-const CLAVES_SLOT = Object.keys(SIMBOLOS_SLOT);
 
-function ponerSimbolo(nodo, clave) {
-  nodo.textContent = SIMBOLOS_SLOT[clave];
-  nodo.dataset.s = clave;
-}
 
-function tablaPagos(pagos) {                    // la tabla viene del backend: así no se repiten los números
-  const ul = el("ul", "pagos");
-  (pagos || []).forEach((p) =>
-    ul.appendChild(el("li", null, p.simbolos.map((s) => SIMBOLOS_SLOT[s]).join(" ") + "  paga ×" + p.paga)));
-  return ul;
-}
 
-function renderTragamonedas(e, cont) {
-  const d = e.datos;
-  const maquina = el("div", "maquina");
-  const carretes = el("div", "carretes");
-  const nodos = [0, 1, 2].map(() => {
-    const n = el("div", "carrete vacio", "?");
-    carretes.appendChild(n);
-    return n;
-  });
-  maquina.appendChild(carretes);
-  const palanca = el("button", "palanca");       // tirar de ella es lo mismo que el botón de jugar
-  palanca.type = "button";
-  palanca.setAttribute("aria-label", "Tirar de la palanca");
-  palanca.append(el("i", "palanca-vara"), el("i", "palanca-bola"));
-  palanca.addEventListener("click", jugar);
-  maquina.appendChild(palanca);
-  cont.appendChild(maquina);
-  cont.appendChild(tablaPagos(d.pagos));
-  if (!d.carretes) return null;                 // aún no se ha girado
-
-  const final = d.carretes;
-  const clave = final.join();
-  const repetido = sesion.vistas.carretes === clave;
-  sesion.vistas.carretes = clave;
-  nodos.forEach((n) => n.classList.remove("vacio"));
-  const cerrar = () => { if (e.resultado && e.resultado.tipo === "GANA") maquina.classList.add("gana"); };
-
-  if (repetido || reducir) {
-    nodos.forEach((n, i) => ponerSimbolo(n, final[i]));
-    cerrar();
-    return null;
-  }
-  palanca.classList.add("baja");
-  // El resultado real ya lo decidió el servidor: esto es solo la animación (Math.random es solo visual).
-  return new Promise((resolver) => {
-    const casi = final[0] === final[1];         // solo hay suspenso si de verdad salieron dos iguales
-    nodos.forEach((n, i) => {
-      const tension = casi && i === 2;
-      const total = 16 + i * 7 + (tension ? 14 : 0);   // cuántos símbolos pasan antes de parar
-      const tira = el("div", "tira");
-      for (let k = 0; k <= total; k++) {        // de arriba abajo: el final queda arriba y la tira baja
-        const s = el("span", "simbolo");
-        ponerSimbolo(s, k === 0 ? final[i] : CLAVES_SLOT[Math.floor(Math.random() * CLAVES_SLOT.length)]);
-        tira.appendChild(s);
-      }
-      n.replaceChildren(tira);
-      const dur = (1100 + i * 550) * (Recompensas.enFiebre() ? 0.6 : 1) + (tension ? 2000 : 0);
-      if (tension) setTimeout(() => { n.classList.add("tension"); sonar("tension"); }, Recompensas.enFiebre() ? 990 : 1650);
-      tira.animate([{ transform: "translateY(-" + (100 * total / (total + 1)) + "%)", filter: "blur(2px)" }, { filter: "blur(1.5px)", offset: 0.6 }, { transform: "translateY(0)", filter: "blur(0)" }],
-        { duration: dur, easing: "cubic-bezier(.25, .55, .35, 1.02)" });
-      setTimeout(() => {
-        ponerSimbolo(n, final[i]);
-        n.classList.remove("tension");
-        n.classList.add("para");
-        sonar("parada");
-        if (i === nodos.length - 1) { clearInterval(tictac); cerrar(); resolver(); }
-      }, dur);
-    });
-    const tictac = setInterval(() => sonar("giro"), 90);
-  });
-}
 
 /* ---------- Ruleta de premios ---------- */
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -799,67 +719,8 @@ function animarBola(orbita, bola, parada) {
   bola.animate([{ top: "0.5%", offset: 0 }, { top: "0.5%", offset: 0.58 }, { top: "15%", offset: 0.68 }, { top: "9%", offset: 0.75 }, { top: "15%", offset: 0.82 }, { top: "12.5%", offset: 0.87 }, { top: "15%", offset: 0.92 }, { top: "15%", offset: 1 }], { duration: giroMs() });
 }
 
-function renderRuleta(e, cont) {
-  const d = e.datos;
-  const caja = el("div", "rueda");
-  const rueda = crearRueda(d.casillas.map((c) => ({ etiqueta: c.etiqueta, clase: claseCasilla(c.porcentaje) })));
-  caja.appendChild(rueda);
-  caja.appendChild(el("div", "puntero"));
-  cont.appendChild(caja);
-  cont.appendChild(leyendaRueda(d.casillas));
-  if (d.casilla === undefined) { reposarRueda(rueda); return null; }   // aún no se ha girado
-
-  return animarRueda(rueda, d.casilla, d.casillas.length, "ruleta");
-}
 
 /* ---------- Carrera de caballos ---------- */
-function renderCarreras(e, cont) {
-  const d = e.datos;
-  const pista = el("div", "pista");
-  const carriles = {};
-  d.caballos.forEach((nombre) => {
-    const carril = el("div", "carril");
-    const etiqueta = nombre.charAt(0).toUpperCase() + nombre.slice(1);
-    carril.appendChild(el("span", "carril-nombre " + nombre, (d.elegido === nombre ? "★ " : "") + etiqueta));
-    const via = el("div", "via");
-    const caballo = el("span", "caballo " + nombre, "♞\uFE0E");
-    caballo.setAttribute("aria-hidden", "true");
-    via.appendChild(caballo);
-    via.appendChild(el("span", "meta"));
-    carril.appendChild(via);
-    if (d.elegido === nombre) carril.classList.add("elegido");
-    pista.appendChild(carril);
-    carriles[nombre] = { carril, caballo };
-  });
-  cont.appendChild(pista);
-  if (!d.pasos) return null;                    // aún no se ha elegido caballo
-
-  // La carrera ya está decidida en el servidor: aquí solo se reproduce paso a paso.
-  const tope = Math.max(...d.pasos.flat());
-  const poner = (k) => d.caballos.forEach((nombre, i) =>
-    carriles[nombre].caballo.style.setProperty("--p", String(d.pasos[k][i] / tope)));
-  const cerrar = () => carriles[d.ganador].carril.classList.add("ganador");
-
-  const clave = d.pasos.length + d.ganador;
-  const repetido = sesion.vistas.carrera === clave;
-  sesion.vistas.carrera = clave;
-  if (repetido || reducir) {
-    poner(d.pasos.length - 1);
-    cerrar();
-    return null;
-  }
-  return new Promise((resolver) => {
-    let k = 0;
-    const reloj = setInterval(() => {
-      poner(k++);
-      sonar("casco");
-      if (k >= d.pasos.length) {
-        clearInterval(reloj);
-        setTimeout(() => { cerrar(); resolver(); }, 450);
-      }
-    }, 160);
-  });
-}
 
 /* ---------- Ruleta europea ---------- */
 function describirApuesta(nombre, pagos) {
@@ -972,72 +833,6 @@ function estrella(cx, cy, r1, r2, puntas) {
   return pts.join(" ");
 }
 
-// Gráfico del multiplicador. k = crecimiento por segundo: multiplicador = e^(k·t).
-function crearGraficoCohete(k) {
-  const W = 320, H = 180, X0 = 34, X1 = 310, Y0 = 152, Y1 = 14;
-  const grafico = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "cohete-grafico", role: "img", "aria-label": "Gráfico del cohete" });
-  const guias = svg("g", {});
-  const futuro = svg("polyline", { class: "cohete-futuro", fill: "none" });
-  const curva = svg("polyline", { class: "cohete-curva", fill: "none" });
-  const nave = svg("g", {});
-  grafico.appendChild(guias);
-  grafico.appendChild(svg("path", { d: "M" + X0 + " " + Y1 + " V" + Y0 + " H" + X1, class: "cohete-ejes", fill: "none" }));
-  grafico.appendChild(futuro);
-  grafico.appendChild(curva);
-  grafico.appendChild(nave);
-
-  function pintarNave(x, y, angulo, llama) {
-    nave.replaceChildren();
-    const g = svg("g", { transform: "translate(" + x.toFixed(1) + " " + y.toFixed(1) + ") rotate(" + angulo.toFixed(1) + ") scale(1.15)" });
-    if (llama) g.appendChild(svg("path", { d: "M-8 -2 L-18 0 L-8 2 Z", class: "nave-llama" }));
-    g.appendChild(svg("path", { d: "M-3 -4 L-10 -10 L-8 -3 Z M-3 4 L-10 10 L-8 3 Z", class: "nave-aleta" }));
-    g.appendChild(svg("path", { d: "M11 0 C5 -5 -3 -5 -8 -3 L-8 3 C-3 5 5 5 11 0 Z", class: "nave-cuerpo" }));
-    nave.appendChild(g);
-  }
-
-  // t: segundos desde el despegue. o: { caidaT (si ya se sabe), estallo, cobrado }
-  function pintar(t, o) {
-    const tAhora = Math.max(t, 0);
-    const tCaida = o.caidaT || 0;
-    const extension = Math.max(tAhora, tCaida);
-    const tMax = Math.max(6, extension * 1.12);                        // los ejes se "alejan" al subir
-    const mMax = Math.max(2, Math.exp(k * extension) * 1.12);
-    const px = (tt) => X0 + ((X1 - X0) * tt) / tMax;
-    const py = (m) => Y0 - ((Y0 - Y1) * (m - 1)) / (mMax - 1);
-    const tramo = (desde, hasta) => {
-      const pts = [];
-      for (let i = 0; i <= 60; i++) {
-        const tt = desde + ((hasta - desde) * i) / 60;
-        pts.push(px(tt).toFixed(1) + "," + py(Math.exp(k * tt)).toFixed(1));
-      }
-      return pts.join(" ");
-    };
-
-    guias.replaceChildren();
-    [1.5, 2, 3, 5, 10, 20, 50, 100].filter((m) => m < mMax).forEach((m) => {
-      guias.appendChild(svg("line", { x1: X0, x2: X1, y1: py(m).toFixed(1), y2: py(m).toFixed(1), class: "cohete-guia" }));
-      const txt = svg("text", { x: X0 - 4, y: (py(m) + 3).toFixed(1), "text-anchor": "end", class: "cohete-eje-texto" });
-      txt.textContent = "×" + m;
-      guias.appendChild(txt);
-    });
-
-    curva.setAttribute("points", tramo(0, tAhora));
-    futuro.setAttribute("points", tCaida > tAhora ? tramo(tAhora, tCaida) : "");
-    const x = px(tAhora), y = py(Math.exp(k * tAhora));
-    if (o.estallo) {
-      nave.replaceChildren();
-      nave.appendChild(svg("polygon", { points: estrella(x, y, 15, 7, 8), class: "explosion" }));
-    } else {
-      const dx = (X1 - X0) / tMax;
-      const dy = (-(Y0 - Y1) * k * Math.exp(k * tAhora)) / (mMax - 1);
-      pintarNave(x, y, (Math.atan2(dy, dx) * 180) / Math.PI, !o.cobrado);
-      if (tCaida > tAhora) {                                           // tras cobrar: dónde habría explotado
-        nave.appendChild(svg("polygon", { points: estrella(px(tCaida), py(Math.exp(k * tCaida)), 9, 4, 8), class: "explosion fantasma" }));
-      }
-    }
-  }
-  return { svg: grafico, pintar };
-}
 
 function renderCrash(e, cont) {
   detenerCrash();
@@ -1049,15 +844,17 @@ function renderCrash(e, cont) {
   const grafico = crearGraficoCohete(k);
   const estado = el("div", "cohete-estado");
   caja.appendChild(marcador);
-  caja.appendChild(grafico.svg);
+  caja.appendChild(grafico.nodo);
   caja.appendChild(estado);
   cont.appendChild(caja);
 
   if (e.terminada) {                            // ronda cerrada: se dibuja el resultado final
     const caidaT = Math.log(d.caida / 100) / k;
-    if (sesion.vistas.sonidoCohete !== sesion.rondaId) {   // suena una sola vez por ronda
+    const estreno = sesion.vistas.sonidoCohete !== sesion.rondaId;   // suena y estalla una sola vez por ronda
+    if (estreno) {
       sesion.vistas.sonidoCohete = sesion.rondaId;
       sonar(d.cobro !== undefined ? "ding" : "explosion");
+      Luces.final(e);
     }
     if (d.cobro !== undefined) {
       marcador.textContent = formatoX(d.cobro);
@@ -1070,7 +867,10 @@ function renderCrash(e, cont) {
       estado.textContent = "¡El cohete explotó!";
       grafico.pintar(caidaT, { estallo: true });
     }
-    return null;
+    if (!estreno || reducir) return null;
+    if (d.cobro !== undefined) { grafico.cobrar(); return null; }
+    grafico.estallar();
+    return esperar(700);                        // que se vea la explosión antes del mensaje
   }
 
   // Ronda en vuelo. El servidor es el dueño del reloj: aquí solo se dibuja y se pregunta ("ver").
@@ -1086,6 +886,12 @@ function renderCrash(e, cont) {
   controles.appendChild(boton);
   controles.appendChild(etiquetaAuto);
   caja.appendChild(controles);
+
+  const cuenta = el("div", "cohete-cuenta");
+  caja.appendChild(cuenta);
+  Luces.sala("accion");
+  const HITOS = [200, 500, 1000, 2000, 5000];   // ×2, ×5, ×10…: un anillo de luz y una campana
+  let hito = HITOS.filter((h) => d.tiempoMs > 0 && Math.exp(k * d.tiempoMs / 1000) * 100 >= h).length;
 
   const ctrl = { vivo: true };
   crashActivo = ctrl;
@@ -1120,12 +926,25 @@ function renderCrash(e, cont) {
     marcador.textContent = formatoX(centi);
     if (t < 0) {
       const faltan = Math.ceil(-t);
-      if (faltan !== ultimoBip) { ultimoBip = faltan; sonar("bip"); }   // 3, 2, 1
+      if (faltan !== ultimoBip) {               // 3, 2, 1
+        ultimoBip = faltan;
+        sonar("bip");
+        cuenta.textContent = String(faltan);
+        if (!reducir) cuenta.animate([{ transform: "scale(1.9)", opacity: 0 }, { transform: "none", opacity: 1, offset: 0.3 }, { transform: "scale(.82)", opacity: 0.25 }], { duration: 900, easing: "ease-out" });
+      }
       estado.textContent = "Despegue en " + (-t).toFixed(1) + " s";
       boton.textContent = "Retirar";
       boton.classList.add("inactivo");
     } else {
-      if (!despegado) { despegado = true; sonar("despegue"); motor("iniciar"); }
+      if (!despegado) { despegado = true; cuenta.remove(); sonar("despegue"); motor("iniciar"); }
+      if (centi >= HITOS[hito]) {
+        hito++;
+        grafico.hito();
+        sonar("hito");
+        if (hito === 2) Luces.sala("tension");
+        marcador.dataset.hito = String(hito);
+        if (!reducir) marcador.animate([{ transform: "scale(1.35)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2, 1.6, .4, 1)" });
+      }
       motor("ajustar", centi / 100);                // el motor suena más agudo al subir
       estado.textContent = "En vuelo";
       boton.textContent = "Retirar " + formatoX(centi);
@@ -1426,7 +1245,7 @@ const ARTE = {
   ruleta: () => [crearRueda(["×3", "−20%", "Igual", "−50%", "+25%", "−10%", "×2", "−100%", "Igual", "−10%", "+25%", "−20%"].map((t, i) =>
     ({ etiqueta: t, clase: ["gana", "pierde", "neutra", "pierde", "gana", "pierde", "gana", "todo", "neutra", "pierde", "gana", "pierde"][i] })))],
   ruleta_europea: () => [crearRueda(ORDEN_EUROPEA.map((n, i) => ({ etiqueta: String(n), clase: n === 0 ? "verde" : i % 2 ? "rojo" : "negro" })), true)],
-  carreras: () => ["morado", "verde", "azul", "rojo"].map((c) => el("span", "caballo " + c, "♞\uFE0E")),
+  carreras: () => ["morado", "azul", "rojo"].map((c, i) => { const x = crearCaballo(c); x.galopar(1.2 + i * 2.1, 0.85); return x; }),
   crash: () => [iconoArticulo(coheteActual)],
   torre: () => [arteTorre()],
   pesca: () => ["koi_kohaku", "koi_naranja", "koi_dorado"].map((id) => retratoPez(id, 150, 62)),
@@ -1442,6 +1261,7 @@ function arteJuego(id) {
 function mesaEnEspera(juego) {                  // lo que se ve al abrir una mesa que aún no tiene ronda
   const caja = el("div", "en-espera");
   const arte = arteJuego(juego.id);
+  if (juego.id === "ruleta") arte.replaceChildren(montarRuleta(arte.firstChild, 12));
   caja.append(arte, el("p", null, DESCRIPCIONES[juego.id] || ""));
   $("tablero").appendChild(caja);
   if (/^ruleta/.test(juego.id)) reposarRueda(arte.querySelector(".rueda-giro"));
@@ -1449,7 +1269,8 @@ function mesaEnEspera(juego) {                  // lo que se ve al abrir una mes
 
 // Juegos con interfaz propia (el resto usa los botones y el formulario de apuesta genéricos)
 const INICIOS_MESA = { blackjack: renderBlackjack, dados: renderDados, torre: renderTorre, pesca: renderPesca,
-                       tragamonedas: (e, cont) => renderTragamonedas({ datos: {} }, cont) };   // mesa vacía antes de apostar
+                       tragamonedas: (e, cont) => renderTragamonedas({ datos: {} }, cont), crash: (e, cont) => cohetePreparado(cont),
+                       carreras: (e, cont) => renderCarreras({ datos: { caballos: ["rojo", "azul", "verde", "morado"] } }, cont) };   // mesa vacía antes de apostar
 const SIN_BOTONES = new Set(["ruleta_europea", "crash", "torre"]);   // dibujan ellos mismos sus acciones
 const FORMULARIO_PROPIO = new Set(["raspa"]);               // eligen el precio con su propio mostrador
 const PIE = {                                                // contenido extra debajo del resultado
@@ -1831,6 +1652,7 @@ function prepararLogros() {
 /* ---------- Pantallas: portada → lobby → mesa ---------- */
 function salirDePantalla() {                    // corta animaciones y esperas pendientes al cambiar de pantalla
   sesion.turno++;
+  Luces.sala("");
   detenerCrash();
   if (quitarPremio) quitarPremio();
   sesion.alSalir.splice(0).forEach((f) => f());
@@ -1978,7 +1800,7 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v19 · calle";
+const VERSION_FRONTEND = "v20 · luces";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();

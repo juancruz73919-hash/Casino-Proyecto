@@ -128,5 +128,5 @@ const Zorro = (() => {
     document.addEventListener("pointermove", (ev) => { if (performance.now() > libre) mirar(ev.clientX, ev.clientY); }, { passive: true });
   }
 
-  return { despertar, busto, mirar, mirarNodo, seguirReparto, seguirGiro, animo, decir, alTerminar };
+  return { despertar, busto, mirar, mirarNodo, seguir, seguirReparto, seguirGiro, animo, decir, alTerminar };
 })();
