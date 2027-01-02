@@ -77,6 +77,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     private int mejorRacha;
     private int rondasCofre;
     private int cofres;
+    private final Cofres suerteCofres = new Cofres();   // rango y piedad
     private long bote = BOTE_INICIAL;
     private long dobleMonto;         // 0 = no hay nada que doblar
     private int dobleVueltas;
@@ -154,7 +155,6 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         if (!fiebreActiva() && fiebreCarga < 100) {
             int carga = conAmuleto(TiendaService.AMULETO_FAROL, 50, FIEBRE_POR_RONDA + (ganancia > 0 ? FIEBRE_EXTRA_POR_GANAR : 0));
             fiebreCarga = Math.min(100, fiebreCarga + carga * (100 + 20 * mejora.applyAsInt(MejorasService.FIEBRE_CARGA)) / 100);
-            if (fiebreCarga == 100) novedades.add(novedad("fiebreLista"));
         }
         if (jefeEspera > 0) jefeEspera--;
 
@@ -232,6 +232,8 @@ public class RecompensasService implements ObservadorRondas, Guardable {
                 "multiplicador", Niveles.multiplicador(nivel), "racha", racha, "mejorRacha", mejorRacha, "bonoRacha", porcentajeRacha(racha),
                 "cofres", cofres, "rondasCofre", rondasCofre, "rondasPorCofre", rondasPorCofre(), "bote", bote);
         d.put("limites", Niveles.limites());
+        d.put("piedadCofres", suerteCofres.piedad());
+        d.put("rangosCofre", Cofres.probabilidades());
         d.put("doble", dobleMonto > 0 ? mapa("monto", dobleMonto, "vueltas", dobleVueltas, "maximo", DOBLES_MAXIMOS,
                 "triple", tieneTriple(), "red", porcentajeRed()) : null);
 
@@ -258,16 +260,16 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     public synchronized Map<String, Object> abrirCofre() {
         if (cofres <= 0) throw new IllegalStateException("Todavía no tienes ningún cofre.");
         cofres--;
-        int suerte = azar.siguienteEntero(100);
-        if (suerte < 20) {
-            GachaService.Salida s = gacha.tirarGratis(jugadorId);
-            return mapa("tipo", "carta", "carta", s.carta().id(), "nombre", s.carta().nombre(),
-                    "rareza", s.carta().rareza(), "nueva", s.nueva(), "devuelve", s.devuelve());
-        }
-        long monto = suerte < 60 ? 200 : suerte < 85 ? 500 : suerte < 97 ? 1_500 : 5_000;
-        monto = monto * new int[] {100, 125, 150, 200}[mejora.applyAsInt(MejorasService.COFRE)] / 100;
+        Cofres.Contenido dentro = suerteCofres.abrir(azar);
+        long monto = dentro.monto() * new int[] {100, 125, 150, 200}[mejora.applyAsInt(MejorasService.COFRE)] / 100;
         billetera.depositar(monto);
-        return mapa("tipo", "chelines", "monto", monto);
+        Map<String, Object> carta = null;
+        if (dentro.cartaMinima() != null) {
+            GachaService.Salida s = gacha.tirarGratis(jugadorId, dentro.cartaMinima());
+            carta = mapa("id", s.carta().id(), "nombre", s.carta().nombre(), "rareza", s.carta().rareza(),
+                    "nueva", s.nueva(), "devuelve", s.devuelve());
+        }
+        return mapa("rango", dentro.rango(), "monto", monto, "carta", carta, "cofres", cofres);
     }
 
     /* ---------- modo fiebre ---------- */
@@ -291,6 +293,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         return fiebreRestante() > 0;
     }
 
+    /** La página lo llama sola en cuanto la barra se llena: así los segundos cuentan desde que el jugador la ve. */
     public synchronized Map<String, Object> encenderFiebre() {
         if (fiebreActiva()) throw new IllegalStateException("La fiebre ya está encendida.");
         if (fiebreCarga < 100) throw new IllegalStateException("La barra de fiebre todavía no está llena.");
@@ -376,7 +379,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
     @Override
     public synchronized Map<String, Object> exportar() {
         return mapa("nivel", nivel, "xp", xp, "racha", racha, "mejorRacha", mejorRacha, "rondasCofre", rondasCofre,
-                "cofres", cofres, "bote", bote, "ultimaRuleta", ultimaRuleta == null ? "" : ultimaRuleta.toString(),
+                "cofres", cofres, "suerteCofres", suerteCofres.exportar(), "bote", bote, "ultimaRuleta", ultimaRuleta == null ? "" : ultimaRuleta.toString(),
                 "diasSeguidos", diasSeguidos, "enRemontada", enRemontada ? 1 : 0, "remontadas", remontadas,
                 "fiebreCarga", fiebreCarga, "fiebreHasta", fiebreActiva() ? fiebreHasta.toString() : "", "fiebreDado", fiebreDado,
                 "jefesVencidos", jefesVencidos, "jefeEspera", jefeEspera, "mascara", mascara,
@@ -392,6 +395,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         mejorRacha = Datos.entero(d, "mejorRacha", 0);
         rondasCofre = Datos.entero(d, "rondasCofre", 0);
         cofres = Datos.entero(d, "cofres", 0);
+        suerteCofres.importar(Datos.mapa(d.get("suerteCofres")));
         bote = Math.max(BOTE_INICIAL, Datos.largo(d, "bote", BOTE_INICIAL));
         ultimaRuleta = Datos.fecha(d, "ultimaRuleta");
         diasSeguidos = Datos.entero(d, "diasSeguidos", 0);

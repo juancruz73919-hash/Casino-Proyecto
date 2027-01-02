@@ -18,7 +18,7 @@ import java.util.Map;
  *   POST /api/recompensas/cofre | ruleta | rescate
  *   POST /api/recompensas/doble      {"color":"rojo"|"negro"}
  *   POST /api/recompensas/triple     {"carta":0|1|2}, si se desbloqueó en el árbol
- *   POST /api/recompensas/fiebre     enciende el modo fiebre
+ *   POST /api/recompensas/fiebre     enciende el modo fiebre (la página lo pide sola al llenarse la barra)
  *   POST /api/recompensas/jefe | jefe/jugar {"sena":"zorro"} | mascara {"mascara":"roja"}
  *   POST /api/recompensas/plantar    quedarse con el premio
  */

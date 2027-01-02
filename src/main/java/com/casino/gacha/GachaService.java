@@ -170,7 +170,12 @@ public class GachaService implements Guardable {
 
     /** Una carta de regalo (la dan los cofres). Cuenta para la piedad como cualquier otra. */
     public synchronized Salida tirarGratis(String jugadorId) {
-        Salida s = sacarCarta(album(jugadorId));
+        return tirarGratis(jugadorId, Rareza.R);
+    }
+
+    /** Igual, pero la carta es de esa rareza o mejor (los cofres SSR). */
+    public synchronized Salida tirarGratis(String jugadorId, Rareza minima) {
+        Salida s = sacarCarta(album(jugadorId), minima);
         if (s.devuelve() > 0) {
             abonador.accept(s.devuelve());
         }
@@ -179,7 +184,12 @@ public class GachaService implements Guardable {
 
     /** Sortea una carta, aplica la piedad si toca y la guarda en el álbum. No mueve dinero. */
     private Salida sacarCarta(Album album) {
+        return sacarCarta(album, Rareza.R);
+    }
+
+    private Salida sacarCarta(Album album, Rareza minima) {
         Rareza suerte = sortearRareza();
+        if (suerte.compareTo(minima) < 0) suerte = minima;      // R < SR < SSR
         Rareza rareza = suerte;
         if (album.sinSsr >= garantiaSsr() - 1) {
             rareza = Rareza.SSR;

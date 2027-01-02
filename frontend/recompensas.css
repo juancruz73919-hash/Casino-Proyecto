@@ -9,13 +9,6 @@
 
 body.rc-ardiendo .fieltro { box-shadow: 0 0 0 2px #ff8a2e, 0 0 38px rgba(255, 100, 30, .5), inset 0 0 60px rgba(0, 0, 0, .45); }
 
-.rc-arca {
-  flex: none; position: relative; width: 40px; height: 32px; border-radius: 9px 9px 4px 4px;
-  background: linear-gradient(#a4233f, #6c1029); border: 2px solid var(--oro);
-}
-.rc-arca::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 3px; background: var(--oro); }
-.rc-arca::after { content: ""; position: absolute; left: 50%; top: 8px; width: 9px; height: 11px; margin-left: -4.5px; border-radius: 2px; background: var(--oro-claro); }
-@keyframes rc-temblar { 0%, 70%, 100% { transform: rotate(0); } 76%, 88% { transform: rotate(-9deg); } 82%, 94% { transform: rotate(9deg); } }
 .rc-extras { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .rc-rescate { background: linear-gradient(#8ff0b4, #35b36d); box-shadow: 0 2px 0 #1c6b40; }
 .rc-listo { margin: 0; font-weight: 700; color: var(--oro-claro); }
@@ -44,14 +37,6 @@ body.tema-jade .fieltro { background: var(--shippo), radial-gradient(ellipse at 
 body.tema-medianoche .fieltro { background: var(--shippo), radial-gradient(ellipse at 50% 20%, #2a4a8f, #16254f 62%, #0a1029); }
 body.tema-oro .fieltro { background: var(--shippo), radial-gradient(ellipse at 50% 20%, #9a7426, #5c4114 62%, #2f2008); }
 
-.rc-arca.grande { width: 120px; height: 92px; border-width: 4px; border-radius: 26px 26px 8px 8px; }
-.rc-arca.grande::before { top: 30px; height: 8px; }
-.rc-arca.grande::after { top: 24px; width: 24px; height: 28px; margin-left: -12px; }
-.rc-arca.temblando { animation: rc-temblar .5s linear infinite; }
-.rc-arca.abierta { box-shadow: 0 -18px 46px 6px rgba(245, 223, 163, .75); }
-.rc-botin { display: flex; flex-direction: column; align-items: center; gap: 4px; animation: rc-surgir .5s cubic-bezier(.2, 1.6, .4, 1); }
-.rc-botin .hf { width: 110px; }
-.rc-cifra { font: 800 3rem var(--serif); color: var(--oro); }
 @keyframes rc-surgir { from { transform: scale(.3); opacity: 0; } }
 
 .rc-rueda-marco { position: relative; width: 260px; height: 260px; }
@@ -104,7 +89,7 @@ body.tema-oro .fieltro { background: var(--shippo), radial-gradient(ellipse at 5
 .carrete.tension { box-shadow: 0 0 0 3px #ff8a2e, 0 0 28px #ff5a1f; animation: rc-latido .35s ease-in-out infinite alternate; }
 @keyframes rc-latido { to { transform: scale(1.06); } }
 
-.sin-movimiento .rc-llama, .sin-movimiento .rc-arca, .sin-movimiento .rc-doble, .sin-movimiento .rc-botin,
+.sin-movimiento .rc-llama, .sin-movimiento .rc-doble,
 .sin-movimiento .rc-naipe, .sin-movimiento .rc-fanfarria, .sin-movimiento .carrete.tension { animation: none !important; }
 
 
@@ -123,7 +108,7 @@ body.tema-oro .fieltro { background: var(--shippo), radial-gradient(ellipse at 5
 @keyframes rc-correr { to { background-position: -300% 0; } }
 body.rc-en-fiebre { background: linear-gradient(#6b1552, #35104f 620px); }
 body.rc-en-fiebre .fieltro { box-shadow: 0 0 0 3px #ffd36b, 0 0 46px 6px rgba(255, 95, 162, .65), inset 0 0 60px rgba(0, 0, 0, .35); }
-.rc-fanfarria.fiebre, .rc-fanfarria.fiebreLista { border-color: #ff5fa2; box-shadow: 0 0 30px rgba(255, 95, 162, .7); }
+.rc-fanfarria.fiebre, .rc-fanfarria.fiebreEncendida { border-color: #ff5fa2; box-shadow: 0 0 30px rgba(255, 95, 162, .7); }
 .rc-jefe.listo { background: linear-gradient(#e8485f, #a5152f); color: #fff; box-shadow: 0 2px 0 #5c0a1a; }
 .rc-jefe:disabled { cursor: default; }
 
@@ -176,29 +161,13 @@ body.rc-en-fiebre .fieltro { box-shadow: 0 0 0 3px #ffd36b, 0 0 46px 6px rgba(25
 @keyframes flota { 0% { opacity: 0; transform: translate(-50%, 14px) scale(.7); } 18% { opacity: 1; transform: translate(-50%, -4px) scale(1.12); } 65% { opacity: 1; transform: translate(-50%, -20px); } 100% { opacity: 0; transform: translate(-50%, -38px); } }
 .rc-extra-nivel { font-weight: 800; }
 
-.rc-fanfarria.rc-subida { top: 50%; transform: translate(-50%, -50%); width: min(92vw, 430px); padding: 24px 30px 20px; overflow: hidden; }
-.rc-s-medalla { position: relative; width: 104px; height: 104px; margin-bottom: 8px; }
-.rc-s-medalla span { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: var(--lamina); color: var(--tinta); font: 800 3rem var(--serif); box-shadow: 0 0 0 5px var(--vino), 0 0 0 8px var(--oro); backface-visibility: hidden; }
-.rc-s-medalla .vieja { animation: medalla-sale .45s .45s ease-in both; }
-.rc-s-medalla .nueva { animation: medalla-entra .6s .88s cubic-bezier(.2, 1.7, .4, 1) both; }
-@keyframes medalla-sale { to { transform: rotateY(90deg); } }
-@keyframes medalla-entra { from { transform: rotateY(-90deg) scale(1.5); } }
-.rc-s-rayos { position: absolute; inset: -210px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 224, 150, .2) 0 9deg, transparent 9deg 22.5deg); -webkit-mask: radial-gradient(circle, #000 20%, transparent 68%); mask: radial-gradient(circle, #000 20%, transparent 68%); animation: rayos 14s linear infinite; }
 @keyframes rayos { to { transform: rotate(360deg); } }
-.rc-subida > :not(.koban) { position: relative; }
-.rc-s-rango { font-size: 1.1rem; }
-.rc-s-mejoras { width: 100%; margin: 12px 0 8px; padding: 0; list-style: none; }
-.rc-s-mejoras li { display: flex; justify-content: space-between; gap: 14px; padding: 6px 4px; border-top: 1px solid rgba(220, 181, 92, .3); animation: mejora .4s calc(1.15s + var(--i) * .2s) ease-out both; }
-.rc-s-mejoras strong { font-family: var(--serif); color: var(--oro); }
-@keyframes mejora { from { opacity: 0; transform: translateX(-26px); } }
-.rc-s-proximo { font-size: .92rem; opacity: .85; }
 .rc-meta { display: grid; gap: 7px; margin-bottom: 12px; text-align: center; }
 .rc-meta strong { font: 800 1.25rem var(--serif); color: var(--oro-claro); }
 .rc-meta .rc-barra { height: 13px; border-radius: 7px; }
 .rc-lista li b { min-width: 42px; color: var(--oro); }
 .rc-lista li.actual { background: rgba(220, 181, 92, .16); box-shadow: 0 0 0 1px var(--oro-oscuro); border-radius: 4px; padding-left: 8px; padding-right: 8px; }
-.sin-movimiento :is(.rc-nivel, .rc-nivel .rc-barra, .rc-medalla, .rc-s-medalla span, .rc-s-rayos, .rc-s-mejoras li) { animation: none !important; }
-.sin-movimiento .rc-s-medalla .vieja { display: none; }
+.sin-movimiento :is(.rc-nivel, .rc-nivel .rc-barra, .rc-medalla) { animation: none !important; }
 .sin-movimiento .rc-flota { animation: none; }
 
 .rc-franja { position: fixed; z-index: 43; left: 50%; top: 10px; transform: translateX(-50%); pointer-events: none; display: flex; align-items: center; gap: 12px; width: min(94vw, 480px); padding: 8px 16px; border: 1px solid var(--oro); border-radius: 8px; background: var(--laca); box-shadow: 0 8px 22px rgba(0, 0, 0, .55); font-size: .9rem; white-space: nowrap; transition: opacity .35s, transform .35s; animation: franja .35s ease-out; }
