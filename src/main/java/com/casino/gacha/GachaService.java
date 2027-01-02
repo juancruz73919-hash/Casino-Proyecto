@@ -32,6 +32,8 @@ public class GachaService implements Guardable {
     public static final long PRECIO_DIEZ = 2_700;
     public static final int GARANTIA_SR = 10;
     public static final int GARANTIA_SSR = 40;
+    /** Cartas que se llevan en la mano a la vez. Cada una da su {@link BonoCarta}. */
+    public static final int CARTAS_EN_MANO = 3;
 
     /**
      * Una carta recién salida. nueva = no la tenías; si no, devuelve = chelines recuperados.
@@ -45,6 +47,7 @@ public class GachaService implements Guardable {
         final Map<String, Integer> cantidades = new HashMap<>();
         int sinSr;             // cartas seguidas sin una SR o mejor
         int sinSsr;            // cartas seguidas sin una SSR
+        List<String> mano = List.of();   // las que dan su bono
         String equipada = "";  // carta usada como dorso en el blackjack ("" = el normal)
     }
 
@@ -92,6 +95,7 @@ public class GachaService implements Guardable {
         d.put("sinSr", a.sinSr);
         d.put("sinSsr", a.sinSsr);
         d.put("equipada", a.equipada);
+        d.put("mano", a.mano);
         return d;
     }
 
@@ -107,6 +111,9 @@ public class GachaService implements Guardable {
         a.sinSsr = Math.min(GARANTIA_SSR - 1, Datos.entero(datos, "sinSsr", 0));
         String equipada = Datos.texto(datos, "equipada");
         a.equipada = a.cantidades.containsKey(equipada) ? equipada : "";
+        if (datos.get("mano") instanceof List<?> mano) {
+            a.mano = mano.stream().map(String::valueOf).filter(a.cantidades::containsKey).distinct().limit(CARTAS_EN_MANO).toList();
+        }
         albumes.clear();
         albumes.put(jugadorId, a);
     }
@@ -216,6 +223,41 @@ public class GachaService implements Guardable {
         }
         album(jugadorId).equipada = cartaId;
     }
+
+    /* ---------- la mano: hasta tres cartas que dan su bono ---------- */
+    public synchronized List<String> mano(String jugadorId) {
+        return album(jugadorId).mano;
+    }
+
+    /** Cambia la mano entera por estas cartas (ninguna, una, dos o tres; sin repetir). */
+    public synchronized void ponerMano(String jugadorId, List<String> cartas) {
+        if (cartas.size() > CARTAS_EN_MANO) throw new IllegalArgumentException("En la mano caben " + CARTAS_EN_MANO + " cartas.");
+        if (cartas.stream().distinct().count() != cartas.size()) throw new IllegalArgumentException("Esa carta ya está en tu mano.");
+        for (String id : cartas) {
+            if (cantidad(jugadorId, id) == 0) throw new IllegalArgumentException("Todavía no tienes esa carta.");
+        }
+        album(jugadorId).mano = List.copyOf(cartas);
+    }
+
+    /** Lo que suman las cartas de la mano para ese tipo de bono, en %. */
+    public synchronized int bono(String jugadorId, BonoCarta.Tipo tipo) {
+        return bonosEnMano(jugadorId).stream().filter(b -> b.tipo() == tipo).mapToInt(BonoCarta::valor).sum();
+    }
+
+    /** Lo que se gana de más en esa mesa: las cartas de ganancias y las que son de ella. */
+    public synchronized int bonoEnMesa(String jugadorId, String juegoId) {
+        return bono(jugadorId, BonoCarta.Tipo.GANANCIAS)
+                + bonosEnMano(jugadorId).stream().filter(b -> b.mesas().contains(juegoId)).mapToInt(BonoCarta::valor).sum();
+    }
+
+    private List<BonoCarta> bonosEnMano(String jugadorId) {
+        List<String> mano = album(jugadorId).mano;
+        return mano.isEmpty() ? List.of() : CatalogoCartas.TODAS.stream().filter(c -> mano.contains(c.id())).map(BonoCarta::de).toList();
+    }
+
+    public String bonoCorto(CartaGacha c) { return BonoCarta.corto(c); }
+
+    public String bonoLargo(CartaGacha c) { return BonoCarta.largo(c); }
 
     private Rareza sortearRareza() {
         int tirada = generador.siguienteEntero(100);

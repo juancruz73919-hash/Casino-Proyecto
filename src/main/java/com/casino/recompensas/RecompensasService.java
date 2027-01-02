@@ -3,6 +3,7 @@ package com.casino.recompensas;
 import com.casino.aleatorio.GeneradorAleatorio;
 import com.casino.eventos.EventoRonda;
 import com.casino.eventos.ObservadorRondas;
+import com.casino.gacha.BonoCarta;
 import com.casino.gacha.GachaService;
 import com.casino.guardado.Datos;
 import com.casino.guardado.Guardable;
@@ -130,6 +131,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
             }
             bonoMesa("maestria", ganancia, maestria.applyAsInt(e.juegoId()));
             if (bonoMesa("festival", ganancia, festival.applyAsInt(e.juegoId()))) festivalesGanados++;
+            bonoMesa("mano", ganancia, gacha.bonoEnMesa(jugadorId, e.juegoId()));
             mejorRacha = Math.max(mejorRacha, racha);
             int porcentaje = porcentajeRacha(racha);
             long bono = Math.min(BONO_RACHA_MAXIMO, ganancia * porcentaje / 100);
@@ -148,13 +150,14 @@ public class RecompensasService implements ObservadorRondas, Guardable {
             dobleMonto = e.pagado() <= topeRiesgo() ? e.pagado() : 0;
             dobleVueltas = 0;
         } else {
+            if (ganancia < 0) bonoMesa("consuelo", -ganancia, cartas(BonoCarta.Tipo.CONSUELO));
             if (ganancia < 0) racha = mejora.applyAsInt(MejorasService.ESCUDO) > 0 ? racha / 2 : 0;
             dobleMonto = 0;
         }
 
         if (!fiebreActiva() && fiebreCarga < 100) {
             int carga = conAmuleto(TiendaService.AMULETO_FAROL, 50, FIEBRE_POR_RONDA + (ganancia > 0 ? FIEBRE_EXTRA_POR_GANAR : 0));
-            fiebreCarga = Math.min(100, fiebreCarga + carga * (100 + 20 * mejora.applyAsInt(MejorasService.FIEBRE_CARGA)) / 100);
+            fiebreCarga = Math.min(100, fiebreCarga + carga * (100 + 20 * mejora.applyAsInt(MejorasService.FIEBRE_CARGA) + cartas(BonoCarta.Tipo.FIEBRE)) / 100);
         }
         if (jefeEspera > 0) jefeEspera--;
 
@@ -166,7 +169,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         }
 
         if (ganancia < 0) bote += Math.max(1, -ganancia / 10);
-        if (azar.siguienteEntero(DIVISOR_BOTE) < e.apostado()) {
+        if (azar.siguienteEntero(DIVISOR_BOTE) < e.apostado() * (100 + cartas(BonoCarta.Tipo.BOTE)) / 100) {
             billetera.depositar(bote);
             novedades.add(novedad("bote", "monto", bote));
             bote = BOTE_INICIAL;
@@ -174,7 +177,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
 
         int puntos = conAmuleto(TiendaService.AMULETO_GATO, 25,
                 (int) (Niveles.XP_POR_RONDA + (ganancia > 0 ? Niveles.XP_EXTRA_POR_GANAR : 0)));
-        sumarExperiencia(puntos * (100 + 10L * mejora.applyAsInt(MejorasService.EXPERIENCIA)) / 100);
+        sumarExperiencia(puntos * (100 + 10L * mejora.applyAsInt(MejorasService.EXPERIENCIA) + cartas(BonoCarta.Tipo.EXPERIENCIA)) / 100);
 
         if (enRemontada && billetera.getSaldo() >= REMONTADA) {
             enRemontada = false;
@@ -182,7 +185,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         }
     }
 
-    /** Paga un % de lo ganado y lo anota. Los extras se suman entre sí: ninguno multiplica a otro. */
+    /** Paga un % de lo ganado (o de lo perdido, si es un consuelo) y lo anota. Los extras se suman entre sí: ninguno multiplica a otro. */
     private boolean bonoMesa(String tipo, long ganancia, int porcentaje) {
         long monto = ganancia * porcentaje / 100;
         if (monto <= 0) return false;
@@ -261,7 +264,7 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         if (cofres <= 0) throw new IllegalStateException("Todavía no tienes ningún cofre.");
         cofres--;
         Cofres.Contenido dentro = suerteCofres.abrir(azar);
-        long monto = dentro.monto() * new int[] {100, 125, 150, 200}[mejora.applyAsInt(MejorasService.COFRE)] / 100;
+        long monto = dentro.monto() * (new int[] {100, 125, 150, 200}[mejora.applyAsInt(MejorasService.COFRE)] + cartas(BonoCarta.Tipo.COFRES)) / 100;
         billetera.depositar(monto);
         Map<String, Object> carta = null;
         if (dentro.cartaMinima() != null) {
@@ -536,6 +539,11 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         this.mejora = mejora;
         this.maestria = maestria;
         this.festival = festival;
+    }
+
+    /** Lo que suman las cartas que lleva en la mano para ese bono, en %. */
+    private int cartas(BonoCarta.Tipo tipo) {
+        return gacha.bono(jugadorId, tipo);
     }
 
     private int conAmuleto(String id, int porcentaje, int base) {

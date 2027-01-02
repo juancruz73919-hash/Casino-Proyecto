@@ -20,6 +20,7 @@ import java.util.function.LongSupplier;
  *   GET  /api/gacha           precios, probabilidades, piedad y álbum
  *   POST /api/gacha/tirar     {"veces":1} o {"veces":10}
  *   POST /api/gacha/equipar   {"carta":"luna"} (o "" para volver al dorso normal)
+ *   POST /api/gacha/mano      {"cartas":["luna","koi"]} (las que dan su bono: hasta tres)
  */
 class GachaHandler implements HttpHandler {
     private static final int MAX_CUERPO = 4096;
@@ -61,6 +62,17 @@ class GachaHandler implements HttpHandler {
                     gacha.equipar(jugadorId, carta);
                     responder(ex, 200, Map.of("equipada", gacha.equipada(jugadorId)));
                 }
+                case "/api/gacha/mano" -> {
+                    if (!metodo(ex, "POST")) return;
+                    Map<?, ?> cuerpo = leer(ex);
+                    if (cuerpo == null) return;
+                    if (!(cuerpo.get("cartas") instanceof List<?> cartas)) {
+                        error(ex, 400, "Falta el campo 'cartas'");
+                        return;
+                    }
+                    gacha.ponerMano(jugadorId, cartas.stream().map(String::valueOf).toList());
+                    responder(ex, 200, Map.of("mano", gacha.mano(jugadorId)));
+                }
                 default -> error(ex, 404, "No existe esa ruta");
             }
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -78,6 +90,8 @@ class GachaHandler implements HttpHandler {
         for (CartaGacha c : gacha.catalogo()) {
             Map<String, Object> m = carta(c);
             m.put("cantidad", gacha.cantidad(jugadorId, c.id()));
+            m.put("bono", gacha.bonoCorto(c));
+            m.put("bonoTexto", gacha.bonoLargo(c));
             cartas.add(m);
         }
         Map<String, Object> probabilidades = new LinkedHashMap<>();
@@ -90,6 +104,8 @@ class GachaHandler implements HttpHandler {
         d.put("probabilidades", probabilidades);
         d.put("piedad", piedad());
         d.put("equipada", gacha.equipada(jugadorId));
+        d.put("mano", gacha.mano(jugadorId));
+        d.put("huecosMano", GachaService.CARTAS_EN_MANO);
         d.put("cartas", cartas);
         return d;
     }

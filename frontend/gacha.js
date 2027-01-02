@@ -2,7 +2,7 @@
 /*
   La sala del gacha: cartel, tiradas, revelado y álbum. El servidor (GachaService.java) decide qué sale;
   aquí solo se muestra. Usa $, el, svg, api, sonar, ponerSaldo, irA... de app.js y los dibujos de hanafuda.js.
-    GET /api/gacha · POST /api/gacha/tirar · POST /api/gacha/equipar
+    GET /api/gacha · POST /api/gacha/tirar · POST /api/gacha/equipar · POST /api/gacha/mano
 */
 const LUCES = ["grulla", "telon", "luna", "viajero", "fenix"];   // las cinco cartas SSR
 const SERIES_ALBUM = { hanafuda: "Baraja hanafuda", espiritus: "Los espíritus", casino: "Noche de casino", jefes: "Jefes vencidos" };
@@ -134,21 +134,61 @@ function refrescarGacha() {
     });
     series.appendChild(b);
   });
-  $("album").replaceChildren(cabecera, series, rejilla);
+  $("album").replaceChildren(panelMano(), cabecera, series, rejilla);
   $("gacha-reglas").textContent = textoReglas();
+}
+
+/* ---------- Tu mano: las tres cartas que dan su bono ---------- */
+function panelMano() {
+  const d = gachaUI.datos, caja = el("section", "tu-mano"), texto = el("div"), huecos = el("div", "tu-mano-huecos");
+  const puestas = d.mano.map((id) => d.cartas.find((c) => c.id === id));
+  texto.append(el("h2", null, "Tu mano"), el("p", null, puestas.length ? "Mientras lleves estas cartas, tienes:" : "Lleva hasta tres cartas contigo y cada una te dará su bono en las mesas. Abre una carta de tu álbum para ponerla aquí."));
+  if (puestas.length) {
+    const bonos = el("ul");
+    puestas.forEach((c) => bonos.appendChild(el("li", null, c.bono)));
+    texto.appendChild(bonos);
+  }
+  for (let i = 0; i < d.huecosMano; i++) {
+    const h = el("div", "tu-mano-hueco"), c = puestas[i];
+    if (c) {
+      const ver = el("button"), quitar = el("button", "secundario quitar", "Quitar");
+      ver.type = quitar.type = "button";
+      ver.appendChild(cartaHanafuda(c.id, c.rareza));
+      ver.setAttribute("aria-label", c.nombre + ", " + c.bono + ". Ver en grande");
+      ver.addEventListener("click", () => abrirVitrina(c.id));
+      quitar.setAttribute("aria-label", "Quitar " + c.nombre + " de la mano");
+      quitar.addEventListener("click", () => ponerMano(d.mano.filter((x) => x !== c.id)));
+      h.append(ver, el("strong", null, c.nombre), quitar);
+      if (c.id === gachaUI.estrena) { h.classList.add("nueva"); gachaUI.estrena = null; }
+    } else h.appendChild(el("div", "tu-mano-vacio", "Hueco libre"));
+    huecos.appendChild(h);
+  }
+  caja.append(texto, huecos);
+  return caja;
+}
+
+async function ponerMano(cartas, estrena) {
+  try {
+    const r = await api("/api/gacha/mano", "POST", { cartas });
+    gachaUI.datos.mano = r.mano;
+    gachaUI.estrena = estrena || null;
+    sonar(estrena ? "florecer" : "carta");
+    refrescarGacha();
+    return true;
+  } catch (e) { mensajeGacha(e.message, true); return false; }
 }
 
 function fichaAlbum(c) {
   const la = c.cantidad > 0;
-  const enUso = gachaUI.datos.equipada === c.id;
-  const b = el("button", "album-carta" + (la ? "" : " falta") + (enUso ? " en-uso" : ""));
+  const enUso = gachaUI.datos.equipada === c.id, enMano = gachaUI.datos.mano.includes(c.id);
+  const b = el("button", "album-carta" + (la ? "" : " falta") + (enUso ? " en-uso" : "") + (enMano ? " llevada" : ""));
   b.type = "button";
   b.dataset.id = c.id;
   b.disabled = !la;
   b.appendChild(la ? cartaHanafuda(c.id, c.rareza) : dorsoHanafuda());
   b.appendChild(el("span", "album-rareza " + c.rareza.toLowerCase(), c.rareza));
   if (c.cantidad > 1) b.appendChild(el("span", "album-cantidad", "×" + c.cantidad));
-  b.append(el("strong", null, la ? c.nombre : "Sin descubrir"), el("small", null, enUso ? "En uso" : la ? c.mes : c.serie === "jefes" ? "Véncelo en la carrera" : ""));
+  b.append(el("strong", null, la ? c.nombre : "Sin descubrir"), el("span", "album-bono", la ? c.bono : ""), el("small", null, enMano ? "En tu mano" : enUso ? "Dorso del blackjack" : la ? c.mes : c.serie === "jefes" ? "Véncelo en la carrera" : ""));
   if (la) {
     b.title = "Ver en grande";
     b.addEventListener("click", () => abrirVitrina(c.id));
@@ -451,7 +491,28 @@ function abrirVitrina(id) {
     const carta = cartaHanafuda(c.id, c.rareza);
     marco.replaceChildren(carta);
     if (!reducir) carta.animate([{ transform: "rotateY(" + lado * 70 + "deg) scale(.8)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.2, .9, .3, 1.1)" });
-    const usar = el("button", enUso ? "secundario" : "", enUso ? "Quitar del blackjack" : "Usar como dorso en el blackjack");
+    const d = gachaUI.datos, enMano = d.mano.includes(c.id), cambio = el("div", "vitrina-cambio");
+    const mano = el("button", enMano ? "secundario" : "", enMano ? "Quitar de la mano" : "Llevar en la mano");
+    mano.type = "button";
+    mano.id = "vitrina-mano";
+    const poner = async (lista) => { if (await ponerMano(lista, enMano ? null : c.id)) { pintar(0); $("vitrina-mano").focus(); } };
+    mano.addEventListener("click", () => {
+      if (enMano) return poner(d.mano.filter((x) => x !== c.id));
+      if (d.mano.length < d.huecosMano) return poner([...d.mano, c.id]);
+      if (cambio.childElementCount) return cambio.replaceChildren();
+      const tres = el("div");                                  // mano llena: se elige cuál sale
+      d.mano.forEach((id, i) => {
+        const v = d.cartas.find((x) => x.id === id), b = el("button");
+        b.type = "button";
+        b.append(cartaHanafuda(v.id, v.rareza), el("span", null, v.bono));
+        b.setAttribute("aria-label", "Cambiar por " + v.nombre + ", " + v.bono);
+        b.addEventListener("click", () => poner(d.mano.map((x, k) => (k === i ? c.id : x))));
+        tres.appendChild(b);
+      });
+      cambio.append(el("p", null, "Tu mano está llena. ¿Cuál cambias?"), tres);
+      tres.firstChild.focus();
+    });
+    const usar = el("button", "secundario", enUso ? "Quitar del blackjack" : "Usar como dorso en el blackjack");
     usar.type = "button";
     usar.id = "vitrina-usar";
     usar.addEventListener("click", async () => { await equiparCarta(enUso ? "" : c.id); pintar(0); $("vitrina-usar").focus(); });
@@ -459,8 +520,8 @@ function abrirVitrina(id) {
     cerrarB.type = "button";
     cerrarB.addEventListener("click", cerrar);
     const botones = el("div", "vitrina-botones");
-    botones.append(usar, cerrarB);
-    datos.replaceChildren(el("span", "vitrina-rareza " + c.rareza.toLowerCase(), { R: "Común (R)", SR: "Épica (SR)", SSR: "Especial (SSR)" }[c.rareza]), el("h2", null, c.nombre), el("p", null, c.mes + ". " + (c.cantidad === 1 ? "Tienes una." : "Tienes " + c.cantidad + ".")), botones);
+    botones.append(mano, usar, cerrarB);
+    datos.replaceChildren(el("span", "vitrina-rareza " + c.rareza.toLowerCase(), { R: "Común (R)", SR: "Épica (SR)", SSR: "Especial (SSR)" }[c.rareza]), el("h2", null, c.nombre), el("p", "vitrina-bono", c.bonoTexto), el("p", null, c.mes + ". " + (c.cantidad === 1 ? "Tienes una." : "Tienes " + c.cantidad + ".")), botones, cambio);
   };
   const pasar = (paso) => { k = (k + paso + mias.length) % mias.length; sonar("carta"); pintar(paso); };
   const tecla = (ev) => {
@@ -487,7 +548,7 @@ function abrirVitrina(id) {
   document.body.classList.add("sin-desplazar");
   pintar(0);
   sonar(mias[k].rareza === "R" ? "carta" : "brillo");
-  $("vitrina-usar").focus();
+  $("vitrina-mano").focus();
 }
 
 // La luz sobre las cartas: la posición del puntero decide la inclinación y por dónde pasa el reflejo

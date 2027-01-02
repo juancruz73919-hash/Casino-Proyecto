@@ -1,0 +1,55 @@
+/* El botón "?", las reglas de cada mesa, la ayuda general y el recorrido del zorro */
+.ayuda-btn { color: var(--tinta); background: var(--lamina); border-color: var(--oro-claro); } .ayuda-btn .ic-linea { stroke-width: 2.6; }
+.rc-ventana.ay-reglas { width: min(95vw, 920px); } .rc-ventana.ay-general { width: min(95vw, 820px); }
+.ay-reglas h2, .ay-general h2 { font-size: 1.8rem; }
+.ay-reglas .rc-cuerpo { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px 34px; margin-top: 18px; }
+.ay-reglas .rc-cuerpo > div { display: flex; flex-direction: column; gap: 16px; }
+.ay-pasos { margin: 0; padding: 0; list-style: none; counter-reset: paso; display: flex; flex-direction: column; gap: 15px; }
+.ay-pasos li { counter-increment: paso; display: grid; grid-template-columns: 36px 1fr; gap: 13px; line-height: 1.5; }
+.ay-pasos li::before { content: counter(paso); display: grid; place-items: center; width: 36px; height: 36px; padding-bottom: 2px; box-sizing: border-box; border-radius: 50%; font: 800 1.15rem/1 var(--serif); color: var(--tinta); background: var(--lamina); }
+.ay-zorro { display: flex; align-items: flex-end; gap: 14px; margin-top: auto; } .ay-zorro .crupier-busto { flex: none; width: 104px; height: 78px; }
+.ay-zorro p { position: relative; flex: 1; margin: 0 0 12px; padding: 11px 15px; line-height: 1.45; color: #2a1420; background: #fff6df; border-radius: 10px; }
+.ay-zorro p::before { content: ""; position: absolute; left: -9px; bottom: 14px; border: 6px solid transparent; border-right-color: #fff6df; border-left: 0; border-right-width: 10px; }
+.ay-pagos { width: 100%; border-collapse: collapse; }
+.ay-pagos th { padding: 0 8px 7px; font-size: .88rem; font-weight: 400; text-align: left; opacity: .85; border-bottom: 1px solid var(--oro); }
+.ay-pagos td { padding: 7px 8px; line-height: 1.3; border-bottom: 1px solid rgba(220, 181, 92, .2); }
+.ay-pagos :is(th, td):nth-child(n + 2) { text-align: right; white-space: nowrap; } .ay-pagos td:nth-child(2) { font: 700 1.1rem var(--serif); color: var(--oro-claro); } .ay-pagos td:nth-child(3) { font-variant-numeric: tabular-nums; }
+.ay-nota { margin: -4px 0 0; font-size: .9rem; line-height: 1.45; opacity: .85; }
+.ay-vuelve { display: grid; gap: 8px; padding: 13px 15px; background: rgba(0, 0, 0, .28); border-radius: 8px; } .ay-vuelve span { font-size: .92rem; }
+.ay-vuelve .ay-via { height: 11px; overflow: hidden; background: #a5162f; border-radius: 6px; } .ay-via i { display: block; height: 100%; background: var(--lamina); }
+.ay-volver { margin: 0 0 4px; padding: 7px 14px; font-size: .92rem; }
+.ay-general .ay-zorro { align-items: center; margin: 8px 0 4px; } .ay-general .ay-zorro p { margin: 0; } .ay-general .ay-zorro button { flex: none; margin: 0; }
+.ay-general h3 { margin: 20px 0 10px; color: var(--oro-claro); }
+.ay-juegos { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 9px; } .ay-juegos button { margin: 0; padding: 10px 6px; font-size: .95rem; }
+.ay-temas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; margin: 0; } .ay-temas dt { font: 700 1.05rem var(--serif); color: var(--oro-claro); } .ay-temas dd { margin: 2px 0 0; font-size: .95rem; line-height: 1.45; }
+
+.ay-recorrido { position: fixed; inset: 0; z-index: 60; }
+.ay-foco { position: absolute; border-radius: 12px; box-shadow: 0 0 0 200vmax rgba(10, 4, 16, .8), 0 0 0 3px var(--oro-claro), 0 0 34px 6px rgba(255, 216, 130, .55); transition: left .35s, top .35s, width .35s, height .35s; }
+.ay-globo { position: absolute; left: 0; top: 0; width: min(400px, calc(100vw - 24px)); box-sizing: border-box; padding: 16px 18px 14px; color: #2a1420; background: #fff6df; border-radius: 12px; box-shadow: 0 16px 44px rgba(0, 0, 0, .55); transition: transform .35s cubic-bezier(.3, .9, .3, 1), opacity .2s; }
+.ay-recorrido:not(.lista) :is(.ay-globo, .ay-foco), .ay-recorrido.pausa .ay-globo { opacity: 0; transition: none; } .ay-recorrido.pausa .ay-foco { box-shadow: 0 0 0 200vmax rgba(10, 4, 16, .25); }
+.ay-globo .crupier-busto { float: left; width: 96px; height: 72px; margin: -2px 14px 4px -6px; }
+.ay-globo p { margin: 0; min-height: 72px; font-size: 1.05rem; line-height: 1.5; }
+.ay-pie { clear: both; display: flex; align-items: center; gap: 10px; margin-top: 12px; } .ay-pie button { margin: 0; padding: 9px 18px; } .ay-pie .secundario { color: #7d1230; border-color: #a5162f; background: none; } .ay-cuenta { margin-right: auto; font-size: .92rem; }
+@media (max-width: 700px) {
+  .ay-reglas .rc-cuerpo, .ay-temas { grid-template-columns: 1fr; } .rc-ventana:is(.ay-reglas, .ay-general) { padding: 18px 16px; }
+  .ay-general .ay-zorro { flex-wrap: wrap; } .ay-general .ay-zorro button { width: 100%; }
+  .ay-juegos { grid-template-columns: 1fr 1fr; } .ay-pagos :is(th, td) { padding-left: 4px; padding-right: 4px; font-size: .93rem; }
+}
+.sin-movimiento :is(.ay-foco, .ay-globo) { transition: none; }
+
+/* ---------- Tu mano: tres cartas que dan su bono ---------- */
+.tu-mano { display: grid; grid-template-columns: minmax(200px, 1fr) auto; align-items: center; gap: 20px 40px; margin: 34px 0 8px; padding: 22px 26px; background: radial-gradient(ellipse 60% 120% at 78% 50%, rgba(196, 32, 59, .34), transparent), var(--shippo), #2a1240; border: 1px solid var(--oro); border-radius: 12px; }
+.tu-mano h2 { margin: 0 0 6px; font-size: 2rem; color: var(--oro-claro); } .tu-mano p { margin: 0; max-width: 44ch; line-height: 1.5; }
+.tu-mano ul { margin: 12px 0 0; padding: 0; list-style: none; } .tu-mano li { font: 700 1.15rem/1.6 var(--serif); color: var(--oro-claro); }
+.tu-mano-huecos { display: flex; gap: 18px; } .tu-mano-hueco { position: relative; width: 122px; text-align: center; }
+.tu-mano-hueco > button:first-child { display: block; width: 100%; margin: 0; padding: 0; background: none; box-shadow: none; perspective: 700px; } .tu-mano-hueco .hf { transition: transform .2s; } .tu-mano-hueco > button:hover .hf { transform: translateY(-6px); }
+.tu-mano-hueco strong { display: block; margin-top: 8px; font-size: .98rem; line-height: 1.25; }
+.tu-mano-hueco .quitar { margin: 4px 0 0; padding: 3px 12px; font-size: .86rem; }
+.tu-mano-vacio { display: grid; place-items: center; aspect-ratio: 100 / 142; padding: 10px; box-sizing: border-box; font-size: .92rem; border: 2px dashed rgba(220, 181, 92, .5); border-radius: 8px; background: rgba(0, 0, 0, .22); }
+.tu-mano-hueco.nueva .hf { animation: mano-cae .45s cubic-bezier(.2, 1.5, .4, 1); } @keyframes mano-cae { from { transform: translateY(-50px) rotate(-12deg) scale(1.25); opacity: 0; } }
+.album-bono { margin-top: 1px; font-size: .9rem; font-weight: 700; color: #ffd98a; }
+.album-carta.llevada .hf { outline: 3px solid #e8485f; outline-offset: 3px; }
+.vitrina-datos .vitrina-bono { margin: 0 0 8px; font: 700 1.3rem/1.35 var(--serif); color: #ffd98a; } .vitrina-datos .vitrina-bono + p { margin-bottom: 20px; }
+.vitrina-cambio { margin-top: 16px; } .vitrina-cambio p { margin: 0 0 10px; } .vitrina-cambio div { display: flex; gap: 12px; } .vitrina-cambio button { width: 84px; margin: 0; padding: 0; color: var(--texto); font-weight: 400; font-size: .82rem; line-height: 1.25; background: none; box-shadow: none; } .vitrina-cambio .hf { margin-bottom: 5px; }
+@media (max-width: 760px) { .tu-mano { grid-template-columns: 1fr; padding: 18px 14px; } .tu-mano-huecos { justify-content: center; gap: 12px; } .tu-mano-hueco { width: 30%; max-width: 122px; } .vitrina-cambio div { justify-content: center; } }
+.sin-movimiento .tu-mano-hueco .hf { animation: none; transition: none; }

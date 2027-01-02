@@ -59,7 +59,7 @@ public class Blackjack implements Juego {
         if (bjJugador && bjCrupier) {
             finalizar(ResultadoJuego.Tipo.EMPATE, monto, "Ambos tienen blackjack. Empate.");
         } else if (bjJugador) {
-            finalizar(ResultadoJuego.Tipo.GANA, monto * 5 / 2, "¡Blackjack! Pagas 3:2.");
+            finalizar(ResultadoJuego.Tipo.GANA, monto * 5 / 2, "¡Blackjack! Cobras ×2,5.");
         } else if (bjCrupier) {
             finalizar(ResultadoJuego.Tipo.PIERDE, 0, "El crupier tiene blackjack.");
         }

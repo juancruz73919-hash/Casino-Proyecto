@@ -159,7 +159,8 @@ const Recompensas = (() => {
   }
 
   // Lo que cuenta sin interrumpir: EXP ganada y chelines extra por nivel, maestría y festival
-  const EXTRAS = { multiplicador: (n) => "nivel " + veces(n.centesimas), maestria: (n) => "maestría +" + n.porcentaje + " %", festival: (n) => "festival " + veces(100 + n.porcentaje) };
+  const EXTRAS = { multiplicador: (n) => "nivel " + veces(n.centesimas), maestria: (n) => "maestría +" + n.porcentaje + " %", festival: (n) => "festival " + veces(100 + n.porcentaje),
+    mano: (n) => "tus cartas +" + n.porcentaje + " %", consuelo: (n) => "tus cartas te devuelven el " + n.porcentaje + " %" };
   function anotar(lista, ronda, antes) {
     const xp = lista.find((n) => n.tipo === "xp"), extras = lista.filter((n) => EXTRAS[n.tipo]);
     const suma = extras.reduce((t, n) => t + n.monto, 0), motivo = extras.map((n) => EXTRAS[n.tipo](n)).join(", ");

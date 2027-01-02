@@ -1675,7 +1675,7 @@ async function iniciar() {
     prepararGacha();
     revisarLogros(false);                       // lee los logros ya conseguidos, sin avisar
     $("entrar").disabled = false;               // la portada solo deja entrar cuando el servidor respondió
-    $("entrar").addEventListener("click", () => { sonar("entrar"); Portada.entrar(() => irA("lobby")); });
+    $("entrar").addEventListener("click", () => { sonar("entrar"); Portada.entrar(() => { irA("lobby"); Ayuda.primeraVez(); }); });
     $("inicio").addEventListener("click", () => irA("portada"));
     $("volver").addEventListener("click", () => Puertas.cruzar(() => irA("lobby")));
     construirBase();
@@ -1686,7 +1686,7 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v23 · cofres de rango";
+const VERSION_FRONTEND = "v24 · reglas y cartas en la mano";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();
@@ -1696,6 +1696,7 @@ Portada.construir();
 Zorro.despertar();
 iluminarCartas();
 construirControlesSonido();
+Ayuda.preparar();
 avisarMovimiento();
 
 iniciar();
