@@ -2,6 +2,7 @@
 /*
   El zorro crupier: parpadea, sigue con la mirada lo que pasa en la mesa y reacciona a cada partida.
   Ánimos: normal · feliz · asombro · mueca · guino. Lo usan el crupier y el reto del zorro (jefe.js).
+  A cualquier zorro se le puede acariciar pasando el cursor por encima: cierra los ojos, mueve las orejas y suelta corazones.
 */
 const Zorro = (() => {
   const ANIMOS = ["feliz", "asombro", "mueca", "guino"];
@@ -46,6 +47,7 @@ const Zorro = (() => {
       p(o, "M" + (x - 13) + " 51 Q" + x + " 57 " + (x + 13) + " 51", "cr-ojo-guino");
       p(o, "M" + (x - l * 14) + " 42 Q" + x + " " + 33 + " " + (x + l * 12) + " 41", "cr-pincel ceja");
     });
+    [76, 124].forEach((x) => poner(c, "ellipse", { cx: x, cy: 67, rx: 7.5, ry: 4.5, class: "cr-rubor" }));
     p(c, "M96 77 Q100 73 104 77 Q100 83 96 77 Z", "cr-ojo");
     p(c, "M100 82 V84 M92 84 Q96 88 100 84 Q104 88 108 84", "cr-boca normal");
     p(c, "M89 81 Q100 86 111 81 Q109 97 100 97 Q91 97 89 81 Z", "cr-boca-llena feliz"); p(c, "M94 92 Q100 88 106 92 Q104 97 100 97 Q96 97 94 92 Z", "cr-lengua");
@@ -124,8 +126,48 @@ const Zorro = (() => {
     else { animo(null, "feliz", 2800); decir("pierde"); }
   }
 
+  /* ---------- las caricias ---------- */
+  const TRAMO_CORAZON = 42, TRAMO_CARICIA = 150;       // píxeles de cursor sobre el zorro
+  const mimo = { x: 0, y: 0, encima: null, corazon: 0, caricia: 0, sinContar: 0, cuenta: 0 };
+
+  function corazon(x, y) {
+    if (reducir) return;
+    const s = svg("svg", { viewBox: "0 0 24 24", class: "corazon" }), t = 0.6 + Math.random() * 0.75, dx = (Math.random() - 0.5) * 70, g = (Math.random() - 0.5) * 50;
+    s.appendChild(svg("path", { d: "M12 21 C4 15 1.500 11 2.500 7 C3.500 2.500 9.500 2 12 6.500 C14.500 2 20.500 2.500 21.500 7 C22.500 11 20 15 12 21 Z" }));
+    s.style.left = x + "px";
+    s.style.top = y - 14 + "px";
+    document.body.appendChild(s);
+    s.animate([{ transform: "scale(.2)", opacity: 0 }, { transform: "translate(" + dx * 0.3 + "px, -26px) scale(" + t * 1.15 + ") rotate(" + g * 0.5 + "deg)", opacity: 1, offset: 0.25 },
+      { transform: "translate(" + dx + "px, " + -(80 + Math.random() * 55) + "px) scale(" + t * 0.8 + ") rotate(" + g + "deg)", opacity: 0 }], { duration: 1100 + Math.random() * 500, easing: "ease-out" }).onfinish = () => s.remove();
+  }
+
+  function acariciar(ev) {
+    const b = ev.target.closest && ev.target.closest(".crupier-busto");
+    if (!b) { mimo.encima = null; return; }
+    const paso = mimo.encima === b ? Math.min(80, Math.hypot(ev.clientX - mimo.x, ev.clientY - mimo.y)) : 0;
+    if (mimo.encima !== b) mimo.corazon = TRAMO_CORAZON;                 // el primero sale en cuanto te mueves
+    Object.assign(mimo, { encima: b, x: ev.clientX, y: ev.clientY });
+    b.classList.add("mimado");
+    clearTimeout(b.finMimo);
+    b.finMimo = setTimeout(() => b.classList.remove("mimado"), 750);
+    if (!paso) return;
+    mimo.corazon += paso;
+    mimo.caricia += paso;
+    if (mimo.corazon >= TRAMO_CORAZON) { mimo.corazon = 0; corazon(ev.clientX, ev.clientY); }
+    if (mimo.caricia < TRAMO_CARICIA) return;
+    mimo.caricia = 0;
+    mimo.sinContar++;
+    if (!mimo.cuenta) mimo.cuenta = setTimeout(contarCaricias, 1500);    // en grupos, para no molestar al servidor
+  }
+  async function contarCaricias() {
+    const cuantas = mimo.sinContar;
+    mimo.sinContar = mimo.cuenta = 0;
+    try { await api("/api/logros/caricias", "POST", { cuantas }); revisarLogros(true); } catch (e) { /* solo es un guiño */ }
+  }
+
   function despertar() {                               // empieza a seguir el puntero cuando la página ya cargó
     document.addEventListener("pointermove", (ev) => { if (performance.now() > libre) mirar(ev.clientX, ev.clientY); }, { passive: true });
+    document.addEventListener("pointermove", acariciar, { passive: true });
   }
 
   return { despertar, busto, mirar, mirarNodo, seguir, seguirReparto, seguirGiro, animo, decir, alTerminar };

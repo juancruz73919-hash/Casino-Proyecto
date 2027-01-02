@@ -10,7 +10,7 @@ El servidor está hecho en Java y decide todos los resultados y premios. La pág
 
 ### Solo para jugar (Windows)
 
-Consigue `Casino-Windows.zip`, extrae toda la carpeta y abre `Casino.exe`. No hay que instalar nada: Java va incluido. El juego sale en su propia ventana, se guarda solo y se apaga al cerrarla.
+Consigue `Casino-Windows.zip`, extrae toda la carpeta y abre `Casino.exe`. No hay que instalar nada: Java va incluido. El juego ocupa toda la pantalla (`F11` entra y sale de ese modo), se guarda solo y se cierra con el botón rojo de apagado.
 
 ### Para modificar el código
 

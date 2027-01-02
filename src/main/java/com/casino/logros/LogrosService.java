@@ -65,7 +65,11 @@ public class LogrosService implements ObservadorRondas, Guardable {
             new Logro("arbol_10", "Jardinero", "Compra 10 mejoras en el árbol.", "mejoras", 10, "mejoras"),
             new Logro("maestro_1", "Maestro de la mesa", "Llega a maestría 10 en cualquier mesa.", "maestria", 10, "niveles"),
             new Logro("triple_1", "Todo al tres", "Gana un triple o nada.", "triples", 1, "triples"),
-            new Logro("festival_10", "Alma de fiesta", "Gana 10 partidas en mesas de festival.", "festivales", 10, "victorias"));
+            new Logro("festival_10", "Alma de fiesta", "Gana 10 partidas en mesas de festival.", "festivales", 10, "victorias"),
+            // secretos
+            new Logro("zorro_amigo", "Amigo del zorro", "Acaricia al zorro 50 veces. Resulta que es un mimoso.", "caricias", 50, "caricias", true));
+
+    private static final int CARICIAS_POR_VEZ = 20;          // la página las manda en grupos
 
     /** Un logro con el progreso de un jugador. */
     public record Estado(Logro logro, long progreso, boolean desbloqueado, Instant cuando) {}
@@ -73,6 +77,7 @@ public class LogrosService implements ObservadorRondas, Guardable {
     private static final class Contadores {
         long ganado;                                         // suma de las ganancias de las rondas ganadas
         long partidas;
+        long caricias;                                       // al zorro
         long mejor;                                          // la mayor ganancia de una sola ronda
         final Set<String> mesas = new HashSet<>();           // juegos probados
         final Map<String, Long> victorias = new HashMap<>(); // juego -> partidas ganadas
@@ -112,6 +117,15 @@ public class LogrosService implements ObservadorRondas, Guardable {
         revisar(c, e.momento());
     }
 
+    /** Suma caricias al zorro (ver Zorro en zorro.js) y dice cuántas lleva. */
+    public synchronized long acariciar(String jugadorId, int cuantas) {
+        if (cuantas < 1) throw new IllegalArgumentException("Falta decir cuántas caricias.");
+        Contadores c = porJugador.computeIfAbsent(jugadorId, (id) -> new Contadores());
+        c.caricias += Math.min(cuantas, CARICIAS_POR_VEZ);
+        revisar(c, Instant.now());
+        return c.caricias;
+    }
+
     private void revisar(Contadores c, Instant momento) {
         for (Logro l : CATALOGO) {
             if (!c.desbloqueados.contains(l.id()) && valor(c, l.metrica()) >= l.objetivo()) {
@@ -140,7 +154,7 @@ public class LogrosService implements ObservadorRondas, Guardable {
         porJugador.forEach((id, c) -> {
             Map<String, Object> hechos = new LinkedHashMap<>();
             for (String l : c.desbloqueados) hechos.put(l, String.valueOf(c.cuando.get(l)));
-            d.put(id, Map.of("ganado", c.ganado, "partidas", c.partidas, "mejor", c.mejor, "mesas", List.copyOf(c.mesas),
+            d.put(id, Map.of("ganado", c.ganado, "partidas", c.partidas, "caricias", c.caricias, "mejor", c.mejor, "mesas", List.copyOf(c.mesas),
                     "victorias", c.victorias, "multiplos", c.multiplos, "hechos", hechos));
         });
         return d;
@@ -158,6 +172,7 @@ public class LogrosService implements ObservadorRondas, Guardable {
             Map<String, Object> multiplos = Datos.mapa(m.get("multiplos"));
             for (String juego : multiplos.keySet()) c.multiplos.put(juego, Datos.largo(multiplos, juego, 0));
             c.mejor = Datos.largo(m, "mejor", 0);
+            c.caricias = Math.max(0, Datos.largo(m, "caricias", 0));
             // Las partidas de versiones anteriores no contaban esto: al menos valen las mesas donde ya ganó
             c.partidas = Datos.largo(m, "partidas", c.victorias.values().stream().mapToLong(Long::longValue).sum());
             c.mesas.addAll(c.victorias.keySet());
@@ -178,6 +193,7 @@ public class LogrosService implements ObservadorRondas, Guardable {
             case GANADO: return c.ganado;
             case "partidas": return c.partidas;
             case "mejor": return c.mejor;
+            case "caricias": return c.caricias;
             case "mesas": return c.mesas.size();
             case "victorias": return c.victorias.values().stream().mapToLong(Long::longValue).sum();
             default: break;

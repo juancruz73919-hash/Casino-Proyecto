@@ -24,14 +24,14 @@ form.apuesta {
 /* las fichas tienen canto: se ven como un montón dentro del estuche y sobre la mesa */
 .ficha-v { --canto: color-mix(in srgb, var(--ficha) 62%, #000); box-shadow: 0 6px 0 var(--canto), 0 8px 7px rgba(0, 0, 0, .45), inset 0 0 0 2px rgba(0, 0, 0, .28), inset 0 3px 5px rgba(255, 255, 255, .28); }
 .ranura .ficha {
-  width: 58px; height: 58px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .14s, filter .2s;
+  width: 58px; height: 58px; cursor: var(--cur-boton); touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .14s, filter .2s;
   box-shadow: 0 5px 0 var(--canto), 0 7px 0 var(--borde), 0 12px 0 var(--canto), 0 14px 0 var(--borde), 0 19px 0 var(--canto), inset 0 0 0 2px rgba(0, 0, 0, .28), inset 0 3px 5px rgba(255, 255, 255, .3);
 }
 .ranura .ficha:hover { transform: translateY(-6px); }
-.ranura .ficha:active:not(:disabled) { transform: translateY(2px); cursor: grabbing; }
+.ranura .ficha:active:not(:disabled) { transform: translateY(2px); cursor: var(--cur-pulsa); }
 .ranura .ficha:disabled { opacity: 1; }
 .ranura .ficha.lejana { filter: saturate(.35) brightness(.55); }
-.ranura .ficha.cerrada { filter: grayscale(1) brightness(.42); cursor: not-allowed; }
+.ranura .ficha.cerrada { filter: grayscale(1) brightness(.42); cursor: var(--cur); }
 .ranura .ficha.cerrada:hover { transform: none; }
 .ranura small { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font-size: .72rem; font-weight: 700; color: var(--oro-claro); text-shadow: 0 1px 3px #000, 0 0 6px #000; }
 .candado { position: absolute; top: 20px; width: 32px; height: 32px; pointer-events: none; fill: var(--oro); filter: drop-shadow(0 2px 3px #000); }
@@ -47,7 +47,7 @@ form.apuesta {
   border: 1px solid var(--oro-oscuro); box-shadow: none;
 }
 .rapido:hover { background: rgba(220, 181, 92, .2); }
-.rapido.quieto { opacity: .55; cursor: default; background: none; }
+.rapido.quieto { opacity: .55; cursor: var(--cur); background: none; }
 .exacto { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: .85rem; }
 .exacto input { width: 92px; padding: 7px 9px; }
 

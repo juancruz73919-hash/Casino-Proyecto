@@ -7,7 +7,9 @@ Cómo abrirlo
 La primera vez, Windows puede mostrar "Windows protegió su PC", porque el
 programa no está firmado. Pulsa "Más información" y "Ejecutar de todas formas".
 
-Para cerrarlo, cierra la ventana. El juego se guarda solo.
+El juego ocupa toda la pantalla. Con la tecla F11 entras y sales de ese modo.
+Para cerrarlo, pulsa el botón rojo de apagado, arriba a la derecha.
+La partida se guarda sola.
 
 Tus partidas
   Están en %LOCALAPPDATA%\Casino Virtual\partidas

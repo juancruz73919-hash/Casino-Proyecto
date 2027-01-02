@@ -1300,6 +1300,8 @@ const EMBLEMAS = {
   arbol_10: { d: "M40 14A9 9 0 0 1 49 22A9 9 0 0 1 58 33A9 9 0 0 1 50 45H45L44 52Q45 59 52 63H28Q35 59 36 52L35 45H30A9 9 0 0 1 22 33A9 9 0 0 1 31 22A9 9 0 0 1 40 14Z" },
   maestro_1: { d: "M40 16L47 22L56 21L58 30L65 36L60 44L60 53L51 55L45 62L40 57L35 62L29 55L20 53L20 44L15 36L22 30L24 21L33 22ZM40 29A10 10 0 1 0 40.010 29Z", hueco: true },
   triple_1: { texto: "×3", tam: 28 },
+  zorro_amigo: { d: "M40 66 C18 50 11 41 14 28 L16 13 L29 20 C34 20 38 22 40 26 C42 22 46 20 51 20 L64 13 L66 28 C69 41 62 50 40 66 Z" },
+  secreto: { d: "M27 30 C27 20 33 14 41 14 C49 14 55 20 55 28 C55 39 44 39 44 50 H36 C36 36 46 35 46 28 C46 25 44 22 41 22 C37 22 35 25 35 30 ZM36 56 H44 V65 H36 Z" },
   festival_10: { d: "M32 18H48V22H32ZM32 23H48C60 29 61 47 48 53H32C19 47 20 29 32 23ZM32 54H48V58H32ZM38.500 58H41.500V66H38.500Z" },
 };
 function dibujarEmblema(s, add, oro, e) {
@@ -1426,10 +1428,11 @@ function tarjetaLogro(l) {
   const t = el("div", "logro" + (l.desbloqueado ? " conseguido" : ""));
   t.dataset.id = l.id;
   const icono = el("div", "logro-icono");
-  icono.appendChild(iconoLogro(l.id));
+  icono.appendChild(iconoLogro(l.secreto ? "secreto" : l.id));
   const cuerpo = el("div", "logro-cuerpo");
   cuerpo.appendChild(el("h3", "logro-nombre", l.nombre));
   cuerpo.appendChild(el("p", "logro-desc", l.descripcion));
+  if (l.secreto) { t.classList.add("secreto"); t.append(icono, cuerpo); return t; }      // ni nombre ni progreso hasta conseguirlo
   const porcentaje = Math.min(100, Math.round((100 * l.progreso) / l.objetivo));
   const barra = el("div", "logro-barra");
   barra.setAttribute("role", "progressbar");
@@ -1577,6 +1580,7 @@ async function dibujarRonda(r) {
     mostrarPila(sesion.apuesta, "Apostado", "", true);
   }
   sesion.rondaId = r.rondaId;
+  sesion.aMedias = !r.estado.terminada;          // lo usa la ventana de cerrar el casino
   const e = r.estado;
   Recompensas.ocultarDoble();
 
@@ -1684,9 +1688,7 @@ async function iniciar() {
   }
 }
 
-const VERSION_FRONTEND = "v25";                 // se ve en la ventana de ayuda
-// Abierto como programa (Casino.exe): mientras esta conexión siga viva, el servidor sabe que la ventana está abierta
-if (new URLSearchParams(location.search).has("app")) new EventSource("/api/presente");
+const VERSION_FRONTEND = "v26";                 // se ve en la ventana de ayuda
 prepararCodigos();
 prepararTienda();
 prepararLogros();
@@ -1696,6 +1698,7 @@ Zorro.despertar();
 iluminarCartas();
 construirControlesSonido();
 Ayuda.preparar();
+Ventana.preparar();
 avisarMovimiento();
 
 iniciar();

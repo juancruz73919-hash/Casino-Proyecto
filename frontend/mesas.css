@@ -83,5 +83,3 @@
 [data-juego="pesca"] .escena { filter: brightness(.5) saturate(.8) hue-rotate(-14deg); } .pz-agua { background: #123f62; }
 .raspa-premios { align-items: start; }
 .sin-movimiento .boleto-arte::after, .sin-movimiento .veintiuno .carta::before { animation: none !important; display: none; }
-@media (min-width: 1000px) and (max-height: 880px) { #festival.en-mesa:not([hidden]) ~ #mesa .mesa-bj :is(.carta, .hueco-carta) { width: 59px; height: 84px; } #festival.en-mesa:not([hidden]) ~ #mesa .mesa-bj .cartas { min-height: 84px; } #festival.en-mesa:not([hidden]) ~ #mesa .pesca .pz-agua { width: 560px; } #festival.en-mesa:not([hidden]) ~ #mesa .pz-tabla { gap: 2px; } }
-@media (min-width: 1000px) and (min-height: 881px) and (max-height: 1049px) { .mesa-bj .arco-texto { display: none; } .fieltro[data-juego="blackjack"] #tablero { padding-top: 0; } .mesa-bj { padding-block: 0; } .mesa-bj .mano h3 { margin: 1px 0; } }

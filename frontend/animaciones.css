@@ -144,13 +144,4 @@
   .pista .via { --alto: clamp(52px, calc((var(--libre) - 114px) / 4), 108px); }
 }
 
-/* La barra del festival ocupa su sitio: los juegos se encogen para que siga sin haber que bajar */
-@media (min-width: 1000px) { #festival.en-mesa:not([hidden]) ~ #mesa .fieltro { --libre: calc(100vh - 556px); } }
-@media (min-width: 1000px) and (max-height: 880px) { #festival.en-mesa:not([hidden]) ~ #mesa .fieltro { --libre: calc(100vh - 474px); } #festival.en-mesa:not([hidden]) ~ #mesa .pista .via { --alto: 46px; } }
-@media (min-width: 1000px) {
-  .festival.en-mesa { padding-block: 3px; margin-bottom: 10px; } .festival.en-mesa .fs-texto { flex-flow: row wrap; align-items: baseline; gap: 0 14px; } .festival.en-mesa .faroles { margin-bottom: -14px; } .festival.en-mesa .fs-tiempo { line-height: 1.2; }
-  #festival.en-mesa:not([hidden]) ~ #mesa .en-espera .rueda.premios { width: clamp(215px, calc(var(--libre) - 78px), 400px); }
-}
-@media (min-width: 1000px) and (max-height: 880px) { #festival.en-mesa:not([hidden]) ~ #mesa :is(.rueda.premios, .en-espera .rueda.premios) { width: 250px; } #festival.en-mesa:not([hidden]) ~ #mesa .dado3d { --lado: 72px; } #festival.en-mesa:not([hidden]) ~ #mesa .mesa-dados .mano .cartas { min-height: 88px; } }
-@media (min-width: 1000px) and (max-height: 880px) { #festival.en-mesa:not([hidden]) ~ #mesa .en-espera .arte > .rueda.premios { width: 222px; margin-top: 2px; } }
 @media (max-width: 820px) { 

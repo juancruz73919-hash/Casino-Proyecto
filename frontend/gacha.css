@@ -45,7 +45,7 @@
 .album-carta { position: relative; display: flex; flex-direction: column; padding: 0; text-align: left; color: var(--texto); font-weight: 400; background: none; box-shadow: none; }
 .album-carta strong { margin-top: 8px; font-family: var(--serif); font-size: 1rem; line-height: 1.25; }
 .album-carta small { min-height: 1.4em; font-size: .85rem; opacity: .8; }
-.album-carta.falta { opacity: 1; cursor: default; }
+.album-carta.falta { opacity: 1; cursor: var(--cur); }
 .album-carta.falta .hf-dorso { filter: saturate(.25) brightness(.5); }
 .album-carta.falta strong { opacity: .6; }
 .album-carta.en-uso .hf { outline: 3px solid var(--oro-claro); outline-offset: 3px; }
@@ -130,7 +130,7 @@
 .volteo-datos .nueva-carta { font-weight: 700; color: var(--sakura); }
 
 /* ---------- Una de las cinco luces ---------- */
-.luz { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; align-content: center; gap: 20px; overflow: hidden; cursor: pointer; background: radial-gradient(circle at 50% 42%, #fff3c9, #e9bf72 22%, #7a43b0 52%, #2b1244); animation: luz-entra .35s ease-out; transition: opacity .25s; }
+.luz { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; align-content: center; gap: 20px; overflow: hidden; cursor: var(--cur-boton); background: radial-gradient(circle at 50% 42%, #fff3c9, #e9bf72 22%, #7a43b0 52%, #2b1244); animation: luz-entra .35s ease-out; transition: opacity .25s; }
 .luz.fuera { opacity: 0; }
 .luz.previa { background: radial-gradient(circle at 50% 46%, #3a1a10, #0b0410 58%); animation: none; }
 .luz-cerrada { position: relative; width: min(230px, 50vw, 32vh); animation: luz-latido .43s ease-out 3; } .luz-cerrada .hf-dorso { box-shadow: 0 0 60px 10px rgba(255, 200, 90, .7); }

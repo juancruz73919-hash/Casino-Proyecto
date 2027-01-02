@@ -12,7 +12,7 @@ body.rc-ardiendo .fieltro { box-shadow: 0 0 0 2px #ff8a2e, 0 0 38px rgba(255, 10
 .rc-extras { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .rc-rescate { background: linear-gradient(#8ff0b4, #35b36d); box-shadow: 0 2px 0 #1c6b40; }
 .rc-listo { margin: 0; font-weight: 700; color: var(--oro-claro); }
-.rc-diaria:disabled { cursor: default; }
+.rc-diaria:disabled { cursor: var(--cur); }
 
 /* ventanas */
 .rc-velo { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(10, 4, 16, .78); }
@@ -31,7 +31,7 @@ body.rc-ardiendo .fieltro { box-shadow: 0 0 0 2px #ff8a2e, 0 0 38px rgba(255, 10
 .rc-temas { display: flex; flex-wrap: wrap; gap: 8px; }
 .rc-temas button { padding: 8px 12px; font-size: .9rem; }
 .rc-temas button.activo { outline: 3px solid var(--sakura); }
-.rc-temas button:disabled { cursor: default; }
+.rc-temas button:disabled { cursor: var(--cur); }
 
 body.tema-jade .fieltro { background: var(--shippo), radial-gradient(ellipse at 50% 20%, #1f7d62, #0f4b3d 62%, #07291f); }
 body.tema-medianoche .fieltro { background: var(--shippo), radial-gradient(ellipse at 50% 20%, #2a4a8f, #16254f 62%, #0a1029); }
@@ -50,7 +50,7 @@ body.tema-oro .fieltro { background: var(--shippo), radial-gradient(ellipse at 5
 
 .rc-carton { position: relative; width: 300px; max-width: 100%; aspect-ratio: 300 / 160; border: 3px solid var(--oro); border-radius: 8px; overflow: hidden; background: var(--marfil); }
 .rc-premio { position: absolute; inset: 0; display: grid; place-items: center; color: var(--vino); font: 800 1.9rem var(--serif); }
-.rc-latex { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; transition: opacity .4s; }
+.rc-latex { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: var(--cur-boton); transition: opacity .4s; }
 .rc-latex.fuera { opacity: 0; pointer-events: none; }
 
 /* doble o nada */
@@ -110,7 +110,7 @@ body.rc-en-fiebre { background: linear-gradient(#6b1552, #35104f 620px); }
 body.rc-en-fiebre .fieltro { box-shadow: 0 0 0 3px #ffd36b, 0 0 46px 6px rgba(255, 95, 162, .65), inset 0 0 60px rgba(0, 0, 0, .35); }
 .rc-fanfarria.fiebre, .rc-fanfarria.fiebreEncendida { border-color: #ff5fa2; box-shadow: 0 0 30px rgba(255, 95, 162, .7); }
 .rc-jefe.listo { background: linear-gradient(#e8485f, #a5152f); color: #fff; box-shadow: 0 2px 0 #5c0a1a; }
-.rc-jefe:disabled { cursor: default; }
+.rc-jefe:disabled { cursor: var(--cur); }
 
 /* ---------- el zorro ---------- */
 .cr-mascara { fill: var(--mascara, #fffaf0); stroke: var(--mascara-filo, #cdbda0); }

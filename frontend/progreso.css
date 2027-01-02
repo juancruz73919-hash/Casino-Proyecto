@@ -153,7 +153,7 @@ body.en-festival .fieltro { border-color: #ffb84d; }
 .rc-tres { display: flex; justify-content: center; gap: 16px; margin: 4px 0 16px; }
 .rc-tres button { width: 74px; height: 106px; margin: 0; padding: 0; display: grid; place-items: center; border: 2px solid var(--oro); border-radius: 8px; background: var(--shippo), linear-gradient(#56298a, #35184f); box-shadow: 0 6px 14px rgba(0, 0, 0, .4); color: var(--oro-claro); font: 700 2rem var(--serif); transition: transform .18s; }
 .rc-tres button:hover:not(:disabled), .rc-tres button:focus-visible { transform: translateY(-8px); }
-.rc-tres button:disabled { opacity: 1; cursor: default; }
+.rc-tres button:disabled { opacity: 1; cursor: var(--cur); }
 .rc-tres button.volteando { animation: rc-voltear .7s ease-in-out; }
 .rc-tres button.gana { background: var(--lamina); color: var(--vino); box-shadow: 0 0 26px rgba(255, 220, 140, .85); }
 .rc-tres button.nada { background: var(--marfil); color: #8b8496; }

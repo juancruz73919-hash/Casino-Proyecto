@@ -23,8 +23,8 @@ import java.util.List;
 
 /**
  * El casino como programa de Windows (lo arranca Casino.exe, ver la carpeta windows/).
- *   - Abre el juego en su propia ventana, sin pestañas: usa Edge, que viene con Windows, o Chrome.
- *   - Se apaga solo al cerrar la ventana.
+ *   - Abre el juego a pantalla completa, sin pestañas ni barra de título: usa Edge, que viene con Windows, o Chrome.
+ *   - Se apaga con el botón de apagado del juego (ventana.js) o al cerrar la ventana.
  *   - Guarda las partidas en la carpeta del usuario, para que no se pierdan al actualizar el programa.
  *   - Si ya estaba abierto, no arranca otro: le pide al primero que abra una ventana.
  * Para desarrollar se sigue usando Servidor.
@@ -36,6 +36,11 @@ public final class Aplicacion {
     private static final long SIN_VENTANA_MS = 30_000;   // si Edge no llega a conectar, se prueba el navegador normal
     private static final long ABANDONO_MS = 180_000;
     private static final String CABECERA = "X-Casino";   // una página web no puede mandarla: solo Casino.exe abre ventanas
+
+    private static final long CIERRE_MS = 2_500;         // lo que tiene la ventana para cerrarse sola cuando se pulsa apagar
+
+    private static volatile Process ventana;
+    private static volatile boolean apagado;
 
     private Aplicacion() {}
 
@@ -79,19 +84,26 @@ public final class Aplicacion {
             ex.sendResponseHeaders(esCasino ? 204 : 403, -1);
             ex.close();
         });
+        http.createContext("/api/cerrar", ex -> {
+            boolean esCasino = "POST".equals(ex.getRequestMethod()) && ex.getRequestHeaders().containsKey(CABECERA);
+            ex.sendResponseHeaders(esCasino ? 204 : 403, -1);
+            ex.close();
+            if (esCasino) apagado = true;
+        });
         Runnable apagar = Servidor.servir(http, Servidor.buscarFrontend(), datos.resolve("partidas"));
         Files.writeString(puertoAbierto, String.valueOf(puerto));
         System.out.println("Casino abierto en " + direccion);
 
         boolean alternativa = !abrirVentana(direccion, datos);
-        while (presencia.huboAlguna() ? presencia.vacioMs() < GRACIA_MS : presencia.vacioMs() < ABANDONO_MS) {
+        while (!apagado && (presencia.huboAlguna() ? presencia.vacioMs() < GRACIA_MS : presencia.vacioMs() < ABANDONO_MS)) {
             if (!presencia.huboAlguna() && !alternativa && presencia.vacioMs() > SIN_VENTANA_MS) {
                 alternativa = true;
                 abrirNavegador(direccion);
             }
             dormir(300);
         }
-        System.out.println("Ventana cerrada: se apaga el casino.");
+        System.out.println(apagado ? "Botón de apagado: se cierra el casino." : "Ventana cerrada: se apaga el casino.");
+        if (apagado) cerrarVentana(presencia);
         presencia.cerrar();
         apagar.run();
         System.exit(0);              // también suelta el turno (abierto.lock)
@@ -133,9 +145,11 @@ public final class Aplicacion {
     private static boolean abrirVentana(URI direccion, Path datos) {
         for (String programa : navegadores()) {
             List<String> orden = List.of(programa, "--app=" + direccion, "--user-data-dir=" + datos.resolve("ventana"),
-                    "--start-maximized", "--no-first-run", "--no-default-browser-check", "--disable-features=Translate", "--disable-background-mode");
+                    "--start-fullscreen", "--no-first-run", "--no-default-browser-check", "--disable-features=Translate", "--disable-background-mode",
+                    "--hide-crash-restore-bubble");
             try {
-                new ProcessBuilder(orden).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+                Process nueva = new ProcessBuilder(orden).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+                if (ventana == null || !ventana.isAlive()) ventana = nueva;     // la segunda ventana la abre el mismo Edge
                 System.out.println("Ventana con " + programa);
                 return true;
             } catch (IOException e) {
@@ -144,6 +158,17 @@ public final class Aplicacion {
         }
         abrirNavegador(direccion);
         return false;
+    }
+
+    /** La página se cierra ella misma; si no pudo, se cierra su navegador (es uno aparte: no toca el del usuario). */
+    private static void cerrarVentana(Presencia presencia) {
+        long hasta = System.nanoTime() + CIERRE_MS * 1_000_000;
+        while (presencia.vacioMs() == 0 && System.nanoTime() < hasta) dormir(100);
+        Process v = ventana;
+        if (v == null || !v.isAlive()) return;
+        dormir(600);                 // Edge termina de guardar tus ajustes
+        v.descendants().forEach(ProcessHandle::destroy);
+        v.destroy();
     }
 
     /** Dónde suelen estar Edge y Chrome. Con -Dcasino.navegador=programa se usa ese. */

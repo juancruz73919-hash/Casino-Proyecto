@@ -2,8 +2,8 @@
 1 ICON "casino.ico"
 1 24 "casino.manifest"
 1 VERSIONINFO
-FILEVERSION 25,0,0,0
-PRODUCTVERSION 25,0,0,0
+FILEVERSION 26,0,0,0
+PRODUCTVERSION 26,0,0,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -11,8 +11,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "Casino Virtual"
       VALUE "ProductName", "Casino Virtual"
-      VALUE "FileVersion", "25"
-      VALUE "ProductVersion", "25"
+      VALUE "FileVersion", "26"
+      VALUE "ProductVersion", "26"
       VALUE "OriginalFilename", "Casino.exe"
     END
   END

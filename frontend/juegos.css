@@ -50,7 +50,7 @@
   background: radial-gradient(circle at 80% 56%, var(--oro-claro) 0 4px, var(--tinta-t) 4.5px 6px, transparent 6.5px), repeating-linear-gradient(90deg, transparent 0 15px, rgba(0, 0, 0, .28) 15px 17px), linear-gradient(#b97a45, #7a4526);
 }
 .tr-piso:not(.activo):not(.visto) .tr-hoja { filter: brightness(.6); }
-.activo .tr-puerta { cursor: pointer; }
+.activo .tr-puerta { cursor: var(--cur-boton); }
 .activo .tr-puerta .tr-hoja { box-shadow: 0 0 0 2px var(--oro-claro), 0 0 18px rgba(255, 220, 140, .65); animation: puerta-llama 1.3s ease-in-out infinite alternate; }
 @keyframes puerta-llama { to { box-shadow: 0 0 0 3px var(--oro-claro), 0 0 28px 5px rgba(255, 220, 140, .9); } }
 .activo .tr-puerta:hover:not(:disabled) .tr-hoja { transform: rotateY(-24deg); }

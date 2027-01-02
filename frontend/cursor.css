@@ -1,0 +1,36 @@
+/* El cursor: un guante blanco de caricatura. Los dibujos están en cursores/ (32 px y el doble para pantallas finas).
+   Los números son el punto que toca. No conviene pasar de 32 px: el navegador vuelve a la flecha cerca de los bordes. */
+:root {
+  --cur: image-set(url("cursores/normal.png") 1x, url("cursores/normal@2x.png") 2x) 10 4, auto;
+  --cur-boton: image-set(url("cursores/boton.png") 1x, url("cursores/boton@2x.png") 2x) 11 6, pointer;
+  --cur-pulsa: image-set(url("cursores/pulsa.png") 1x, url("cursores/pulsa@2x.png") 2x) 11 9, pointer;
+  --cur-caricia: image-set(url("cursores/caricia.png") 1x, url("cursores/caricia@2x.png") 2x) 16 12, grab;
+}
+html { cursor: var(--cur); }
+button, a, label, summary, select, input[type="range"], input[type="checkbox"] { cursor: var(--cur-boton); }
+button:not(:disabled):active, .pila-col:active { cursor: var(--cur-pulsa); }
+button:disabled { cursor: var(--cur); }
+
+/* ---------- acariciar al zorro (zorro.js) ---------- */
+.crupier-busto { pointer-events: auto; cursor: var(--cur-caricia); }
+.cr-rubor { fill: #ff7d95; opacity: 0; transition: opacity .35s; }
+.crupier-busto.mimado .cr-rubor { opacity: .6; }
+.crupier-busto.mimado :is(.ojo-abierto, .cr-ojo-guino, .cr-gota, .cr-boca-llena.asombro, .cr-boca.mueca) { display: none; }
+.crupier-busto.mimado .cr-ojo-feliz { display: inline; }
+.crupier-busto.mimado:not(.es-feliz) .cr-boca.normal { display: inline; stroke-width: 3; }
+.crupier-busto.mimado .cr-cabeza { animation: mimo-cabeza .62s ease-in-out infinite alternate; }
+@keyframes mimo-cabeza { from { transform: rotate(calc(var(--giro) * 1.6 - 3deg)) translateY(1px); } to { transform: rotate(calc(var(--giro) * 1.6 + 3deg)) translateY(-3px); } }
+.crupier-busto.mimado .cr-oreja.izq { animation: mimo-izq .24s ease-in-out infinite alternate; } .crupier-busto.mimado .cr-oreja.der { animation: mimo-der .24s .07s ease-in-out infinite alternate; }
+@keyframes mimo-izq { from { transform: rotate(3deg); } to { transform: rotate(-17deg) translateY(2px); } } @keyframes mimo-der { from { transform: rotate(-3deg); } to { transform: rotate(17deg) translateY(2px); } }
+.corazon { position: fixed; z-index: 80; width: 22px; height: 22px; margin: -11px; pointer-events: none; overflow: visible; }
+.corazon path { fill: #ff5d7d; stroke: #fff0f3; stroke-width: 2.4; paint-order: stroke; }
+.sin-movimiento .crupier-busto.mimado :is(.cr-cabeza, .cr-oreja) { animation: none; }
+
+/* ---------- el botón de apagado (ventana.js, solo en Casino.exe) ---------- */
+.apagar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; margin: 0; padding: 0; color: #ffdfe2; background: #7d1230; border: 1.5px solid #e8768a; border-radius: 50%; box-shadow: none; }
+.apagar:hover { background: #c4203b; } .apagar svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+.apagar.suelto { position: fixed; z-index: 30; right: 20px; top: 18px; width: 46px; height: 46px; } .apagar.suelto svg { width: 25px; height: 25px; }
+body:has(#barra:not([hidden])) .apagar.suelto { display: none; } .es-app .sonido-controles.en-portada { right: 78px; top: 22px; }
+.rc-ventana.vt-cerrar { width: min(94vw, 460px); } .vt-cerrar p { margin: 12px 0 0; line-height: 1.5; } .vt-cerrar > .rc-cerrar { display: none; } .vt-botones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; } .vt-botones button { margin: 0; }
+.vt-adios { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; text-align: center; font: 700 1.5rem/1.5 var(--serif); color: var(--oro-claro); background: #0b0512; }
+@media (max-width: 700px) { .apagar { width: 34px; height: 34px; } }

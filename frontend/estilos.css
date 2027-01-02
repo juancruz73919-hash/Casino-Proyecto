@@ -45,12 +45,12 @@ button {
   background: linear-gradient(#f5dfa3, #dcb55c);
   color: var(--tinta);
   border: 0; border-radius: 4px;
-  padding: 10px 22px; font-size: 1rem; font-weight: 700; cursor: pointer;
+  padding: 10px 22px; font-size: 1rem; font-weight: 700; cursor: var(--cur-boton);
   box-shadow: 0 2px 0 var(--oro-oscuro);
 }
 button:hover:not(:disabled) { filter: brightness(1.07); }
 button:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
-button:disabled { opacity: .5; cursor: wait; }
+button:disabled { opacity: .5; cursor: var(--cur); }
 button.secundario { background: transparent; color: var(--oro-claro); border: 1px solid var(--oro); box-shadow: none; margin-bottom: 16px; }
 input { padding: 10px; border-radius: 6px; border: 0; font-size: 1rem; width: 120px; background: var(--marfil); color: var(--tinta); }
 label { font-family: var(--serif); font-size: 1.05rem; }
@@ -67,7 +67,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--oro-claro);
 .portada-texto { line-height: 1.6; }
 .portada-botones { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
 .entrar { padding: 15px 34px; font-family: var(--serif); font-size: 1.15rem; box-shadow: 0 3px 0 var(--oro-oscuro), 0 12px 26px rgba(0, 0, 0, .4); }
-.entrar:disabled { cursor: default; }
+.entrar:disabled { cursor: var(--cur); }
 .gacha-boton { color: #fff6df; background: linear-gradient(#d83350, #a5162f); box-shadow: 0 3px 0 #5f0c1c, 0 12px 26px rgba(0, 0, 0, .4); }
 
 /* Las cinco luces en abanico sobre la luna */
@@ -328,7 +328,7 @@ main { max-width: 1140px; margin: 0 auto; padding: 26px 18px 56px; }
 }
 
 /* ---------- Estilos comunes de las nuevas mesas ---------- */
-.inactivo { opacity: .45; cursor: not-allowed; }
+.inactivo { opacity: .45; cursor: var(--cur); }
 .casilla.rojo  { fill: var(--carmesi); }
 .casilla.negro { fill: #14081f; }
 .casilla.verde { fill: #1f6e46; }
@@ -499,7 +499,7 @@ main { max-width: 1140px; margin: 0 auto; padding: 26px 18px 56px; }
 }
 .pila { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pila-fichas { display: flex; align-items: flex-end; justify-content: center; gap: 26px; min-height: 120px; padding-bottom: 8px; }
-.pila-col { position: relative; width: 54px; cursor: pointer; }
+.pila-col { position: relative; width: 54px; cursor: var(--cur-boton); }
 .pila-col .ficha-v { position: absolute; left: 0; }
 .pila-cantidad {
   position: absolute; right: -18px; top: -6px; padding: 1px 6px; font-size: .72rem; font-weight: 700;
@@ -744,7 +744,7 @@ main { max-width: 1140px; margin: 0 auto; padding: 26px 18px 56px; }
 /* Aviso al desbloquear y puntito de «logros nuevos» */
 .aviso-logro {
   position: fixed; top: 78px; left: 50%; z-index: 40; display: flex; align-items: center; gap: 12px;
-  padding: 10px 20px 10px 12px; cursor: pointer; color: var(--tinta);
+  padding: 10px 20px 10px 12px; cursor: var(--cur-boton); color: var(--tinta);
   background: linear-gradient(#f8e4a8, #d9b45a); border: 2px solid #fff3c9; border-radius: 16px;
   box-shadow: 0 0 30px rgba(240, 213, 140, .85), 0 10px 24px rgba(0, 0, 0, .5);
   transform: translateX(-50%); animation: entra-aviso .5s cubic-bezier(.3, 1.4, .5, 1);
