@@ -40,9 +40,9 @@
 .mesa-dados { perspective: 900px; }
 .dado3d { --lado: 62px; position: relative; width: var(--lado); height: var(--lado); perspective: 620px; }
 .dado-vuelo, .cubo { width: 100%; height: 100%; transform-style: preserve-3d; }
-.mesa-dados .dado3d .cara.dado { position: absolute; inset: 0; width: 100%; height: 100%; padding: 14%; border-radius: 17%; backface-visibility: hidden; box-shadow: inset 0 0 calc(var(--lado) * .16) rgba(70, 40, 50, .38), inset 0 2px 1px rgba(255, 255, 255, .8); }
-.mesa-dados .dado3d .cara.dado i { width: 74%; height: auto; aspect-ratio: 1; box-shadow: inset 0 2px 2px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .6); }
-.mesa-dados .dado3d .relleno.dado { position: absolute; display: block; inset: 3.5%; width: auto; height: auto; padding: 0; border-radius: 8%; box-shadow: inset 0 0 0 99px rgba(70, 40, 50, .12); backface-visibility: hidden; }
+.dado3d .cara.dado { position: absolute; inset: 0; width: 100%; height: 100%; padding: 14%; border-radius: 17%; backface-visibility: hidden; box-shadow: inset 0 0 calc(var(--lado) * .16) rgba(70, 40, 50, .38), inset 0 2px 1px rgba(255, 255, 255, .8); }
+.dado3d .cara.dado i { width: 74%; height: auto; aspect-ratio: 1; box-shadow: inset 0 2px 2px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .6); }
+.dado3d .relleno.dado { position: absolute; display: block; inset: 3.5%; width: auto; height: auto; padding: 0; border-radius: 8%; box-shadow: inset 0 0 0 99px rgba(70, 40, 50, .12); backface-visibility: hidden; }
 .dado-sombra { position: absolute; left: -4%; top: 30%; width: 116%; height: 86%; border-radius: 42%; background: radial-gradient(rgba(5, 0, 12, .62), rgba(5, 0, 12, .28) 48%, transparent 70%); }
 .mesa-dados .mano { position: relative; transition: opacity .4s; }
 .mesa-dados .mano .cartas { position: relative; gap: 26px; }

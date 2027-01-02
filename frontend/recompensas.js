@@ -96,6 +96,7 @@ const Recompensas = (() => {
     extras.appendChild(diaria);
     const reto = Jefe.boton(datos.jefe);
     if (reto) extras.appendChild(reto);
+    extras.appendChild(Jefes.boton());
     extras.appendChild(Misiones.boton());
     if (datos.rescate.disponible) extras.appendChild(botonRescate());
     hud.appendChild(extras);

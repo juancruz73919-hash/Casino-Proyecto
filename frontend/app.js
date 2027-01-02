@@ -1546,10 +1546,14 @@ function irA(pantalla) {
   $("hud").hidden = pantalla !== "lobby" && pantalla !== "mesa";
   if (!$("hud").hidden) Recompensas.refrescar();
   if (pantalla === "portada") Partidas.refrescar();
-  const enMesa = pantalla === "mesa";
+  const enMesa = pantalla === "mesa", dentro = enMesa || pantalla === "jefes";   // dentro = la barra enseña "Salir" y el título
   document.body.classList.toggle("en-mesa", enMesa);
-  $("inicio").hidden = enMesa;
-  $("mesa-barra").hidden = !enMesa;
+  document.body.classList.toggle("en-jefes", pantalla === "jefes");
+  $("jefes").hidden = pantalla !== "jefes";
+  if (pantalla !== "jefes") $("jefes").replaceChildren();
+  if (pantalla === "lobby") Jefes.refrescar();
+  $("inicio").hidden = dentro;
+  $("mesa-barra").hidden = !dentro;
   if (enMesa) $("mesa-barra").after($("hud"));           // en la mesa, el panel va dentro de la barra
   else if ($("hud").parentNode !== $("principal")) $("principal").prepend($("hud"));
   $("portada").hidden = pantalla !== "portada";
@@ -1557,7 +1561,7 @@ function irA(pantalla) {
   $("principal").hidden = pantalla === "portada";
   $("lobby").hidden = pantalla !== "lobby";
   $("gacha").hidden = pantalla !== "gacha";
-  ["codigos-barra", "tienda-barra", "logros-barra", "gacha-barra"].forEach((id) => { if ($(id)) $(id).hidden = enMesa; });
+  ["codigos-barra", "tienda-barra", "logros-barra", "gacha-barra"].forEach((id) => { if ($(id)) $(id).hidden = dentro; });
   if ($("gacha-barra")) $("gacha-barra").textContent = pantalla === "gacha" ? "Mesas" : "Gacha";
   $("mesa").hidden = pantalla !== "mesa";
   Progreso.alCambiar(pantalla);
@@ -1682,7 +1686,7 @@ async function iniciar() {
 
 // Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
 // Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v21 · noche viva";
+const VERSION_FRONTEND = "v22 · cinco jefes";
 document.body.appendChild(el("p", "version", VERSION_FRONTEND));
 prepararCodigos();
 prepararTienda();

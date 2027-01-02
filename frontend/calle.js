@@ -236,5 +236,6 @@ function construirCalle(juegos, jugador) {
   const tendero = el("span", "arte arte-tienda");
   tendero.appendChild(dibujarTanuki());
   $("juegos").appendChild(crearLocal({ id: "local-tienda", clave: "tienda", nombre: "Almacén del tanuki", texto: "Cartas, dados, guantes y amuletos.", arte: tendero, alPulsar: () => { sonar("tic"); abrirTienda($("local-tienda")); } }));
+  $("juegos").after(Jefes.portal());
   document.querySelectorAll(".arte-gacha, .arte-tienda").forEach((x) => x.setAttribute("aria-hidden", "true"));
 }

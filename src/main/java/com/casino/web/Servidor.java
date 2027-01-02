@@ -10,6 +10,7 @@ import com.casino.gacha.GachaService;
 import com.casino.guardado.Datos;
 import com.casino.guardado.Guardable;
 import com.casino.guardado.GuardadoService;
+import com.casino.jefes.CarreraJefes;
 import com.casino.juegos.JuegosDisponibles;
 import com.casino.juegos.RegistroJuegos;
 import com.casino.juegos.pesca.AcuarioService;
@@ -117,10 +118,13 @@ public class Servidor {
         eventos.registrar(maestrias[0]);        // después de recompensas: la partida paga con la maestría que ya tenías
         eventos.registrar(logros);
 
+        CarreraJefes jefes = new CarreraJefes(monto -> jugador.getBilletera().retirar(monto), monto -> jugador.getBilletera().depositar(monto),
+                recompensas::apuestaMaxima, premiosDeJefe(jugadorId, gacha, recompensas), new GeneradorReal());
+
         // Tres ranuras de guardado, en la carpeta partidas/ junto a frontend/
         Path partidas = frontend.toAbsolutePath().normalize().resolveSibling("partidas");
         GuardadoService guardado = new GuardadoService(partidas,
-                List.of(guardarSaldo(jugador, servicio), recompensas, misiones, logros, maestrias[0], mejoras, festival, tienda, gacha, acuario, codigos), servicio::cancelarRondas);
+                List.of(guardarSaldo(jugador, servicio), recompensas, misiones, logros, maestrias[0], mejoras, festival, tienda, gacha, acuario, codigos, jefes), servicio::cancelarRondas);
 
         HttpServer http = reservarPuerto(puerto, partidas);
         InstanciaUnica.apuntar(partidas);
@@ -135,6 +139,7 @@ public class Servidor {
         http.createContext("/api/maestrias", conGuardado(guardado, new ProgresoHandler(mejoras, maestrias[0])));
         http.createContext("/api/misiones", conGuardado(guardado, new MisionesHandler(misiones)));
         http.createContext("/api/acuario", conGuardado(guardado, new AcuarioHandler(acuario)));
+        http.createContext("/api/jefes", conGuardado(guardado, new JefesHandler(jefes, () -> jugador.getBilletera().getSaldo())));
         http.createContext("/api/partidas", conGuardado(guardado, new PartidasHandler(guardado)));
         http.createContext("/", new ArchivosEstaticos(frontend));
         ExecutorService executor = Executors.newFixedThreadPool(8);
@@ -197,6 +202,28 @@ public class Servidor {
                     if ("POST".equals(ex.getRequestMethod())) guardado.guardar();
                 }
             }
+        };
+    }
+
+    private static CarreraJefes.Premios premiosDeJefe(String jugadorId, GachaService gacha, RecompensasService recompensas) {
+        return new CarreraJefes.Premios() {
+            @Override
+            public boolean carta(String id) { return gacha.regalar(jugadorId, id); }
+
+            @Override
+            public void cofre() { recompensas.regalarCofre(); }
+
+            @Override
+            public Map<String, Object> tirada() {
+                GachaService.Salida s = gacha.tirarGratis(jugadorId);
+                return Map.of("id", s.carta().id(), "nombre", s.carta().nombre(), "rareza", s.carta().rareza(), "nueva", s.nueva(), "devuelve", s.devuelve());
+            }
+
+            @Override
+            public void experiencia(long puntos) { recompensas.darExperiencia(puntos); }
+
+            @Override
+            public boolean tieneCarta(String id) { return gacha.cantidad(jugadorId, id) > 0; }
         };
     }
 

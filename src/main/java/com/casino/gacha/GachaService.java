@@ -111,8 +111,9 @@ public class GachaService implements Guardable {
         albumes.put(jugadorId, a);
     }
 
+    /** Solo las que salen del gacha: las de jefe se cuentan aparte. */
     public synchronized long cartasDistintas() {
-        return album(jugadorId).cantidades.size();
+        return album(jugadorId).cantidades.keySet().stream().filter(id -> !id.startsWith("jefe_")).count();
     }
 
     public synchronized long cartasDe(String serie) {
@@ -193,6 +194,11 @@ public class GachaService implements Guardable {
         return new Salida(carta, nueva, nueva ? 0 : rareza.devolucion(), rareza != suerte);
     }
 
+    /** Entrega una carta concreta que no sale en el gacha. Devuelve false si ya la tenías. */
+    public synchronized boolean regalar(String jugadorId, String cartaId) {
+        return album(jugadorId).cantidades.putIfAbsent(cartaId, 1) == null;
+    }
+
     /** Usa una carta del álbum como dorso de la baraja. Con "" se vuelve al dorso normal. */
     public synchronized void equipar(String jugadorId, String cartaId) {
         if (!cartaId.isEmpty() && cantidad(jugadorId, cartaId) == 0) {
@@ -209,7 +215,7 @@ public class GachaService implements Guardable {
     }
 
     private CartaGacha sortearCarta(Rareza rareza) {
-        List<CartaGacha> posibles = CatalogoCartas.TODAS.stream().filter(c -> c.rareza() == rareza).toList();
+        List<CartaGacha> posibles = CatalogoCartas.TODAS.stream().filter(c -> c.rareza() == rareza && !c.serie().equals(CatalogoCartas.JEFES)).toList();
         return posibles.get(generador.siguienteEntero(posibles.size()));
     }
 

@@ -377,7 +377,7 @@ const Progreso = (() => {
     $("mejoras").hidden = pantalla !== "mejoras";
     $("maestrias").hidden = pantalla !== "maestrias";
     [["mejoras-barra", "mejoras", "Mejoras"], ["maestrias-barra", "maestrias", "Maestrías"]].forEach(([id, p, nombre]) => {
-      $(id).hidden = pantalla === "mesa";
+      $(id).hidden = pantalla === "mesa" || pantalla === "jefes";
       $(id).textContent = pantalla === p ? "Mesas" : nombre;
       $(id).classList.toggle("aqui", pantalla === p);
     });

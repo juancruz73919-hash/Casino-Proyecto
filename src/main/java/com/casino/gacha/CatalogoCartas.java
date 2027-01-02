@@ -7,13 +7,15 @@ import static com.casino.gacha.Rareza.SR;
 import static com.casino.gacha.Rareza.SSR;
 
 /**
- * Las 72 cartas del álbum: la baraja hanafuda completa (12 meses × 4) y dos series propias.
+ * Las 72 cartas del gacha: la baraja hanafuda completa (12 meses × 4) y dos series propias.
+ * Aparte, las cinco cartas de jefe: no salen en el gacha, se ganan en la carrera de jefes.
  * Para añadir una: una línea aquí y su dibujo en HANAFUDA (hanafuda.js o cartas.js), con el mismo id.
  */
 final class CatalogoCartas {
     private CatalogoCartas() {}
 
     private static final String HANAFUDA = "hanafuda", ESPIRITUS = "espiritus", CASINO = "casino";
+    static final String JEFES = "jefes";
 
     static final List<CartaGacha> TODAS = List.of(
             // Las cinco luces
@@ -93,5 +95,11 @@ final class CatalogoCartas {
             new CartaGacha("herradura", "Herradura", R, CASINO, "Amuleto"),
             new CartaGacha("moneda", "Moneda antigua", R, CASINO, "Un chelín de oro"),
             new CartaGacha("cerezas", "Cerezas", R, CASINO, "Tragamonedas"),
-            new CartaGacha("trebol4", "Trébol de cuatro hojas", R, CASINO, "Amuleto"));
+            new CartaGacha("trebol4", "Trébol de cuatro hojas", R, CASINO, "Amuleto"),
+            // Trofeos de la carrera de jefes
+            new CartaGacha("jefe_tanuki", "Tanuki tramposo", SSR, JEFES, "Primer jefe"),
+            new CartaGacha("jefe_kappa", "Kappa del río", SSR, JEFES, "Segundo jefe"),
+            new CartaGacha("jefe_tengu", "Tengu del viento", SSR, JEFES, "Tercer jefe"),
+            new CartaGacha("jefe_oni", "Oni de hierro", SSR, JEFES, "Cuarto jefe"),
+            new CartaGacha("jefe_dragon", "Dragón de tormenta", SSR, JEFES, "Último jefe"));
 }

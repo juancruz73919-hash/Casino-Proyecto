@@ -5,7 +5,7 @@
     GET /api/gacha · POST /api/gacha/tirar · POST /api/gacha/equipar
 */
 const LUCES = ["grulla", "telon", "luna", "viajero", "fenix"];   // las cinco cartas SSR
-const SERIES_ALBUM = { hanafuda: "Baraja hanafuda", espiritus: "Los espíritus", casino: "Noche de casino" };
+const SERIES_ALBUM = { hanafuda: "Baraja hanafuda", espiritus: "Los espíritus", casino: "Noche de casino", jefes: "Jefes vencidos" };
 const gachaUI = { serie: "hanafuda", datos: null, ocupado: false, foco: null };
 
 function chelines(n) { return n.toLocaleString("es", MILES) + " " + unidad(n); }
@@ -84,7 +84,7 @@ function construirGacha() {
 
 function textoReglas() {
   const p = gachaUI.datos.probabilidades;
-  return "Hay " + gachaUI.datos.cartas.length + " cartas. Probabilidades: SSR " + p.SSR + " %, SR " + p.SR + " %, R " + p.R + " %. Si una carta se repite, recuperas parte de lo pagado.";
+  return "Hay " + gachaUI.datos.cartas.filter((c) => c.serie !== "jefes").length + " cartas. Probabilidades: SSR " + p.SSR + " %, SR " + p.SR + " %, R " + p.R + " %. Si una carta se repite, recuperas parte de lo pagado. Las cinco cartas de jefe no salen aquí: se ganan en la carrera de jefes.";
 }
 
 // Piedad: cuánto falta, como mucho, para una épica (SR) y para una especial (SSR) aseguradas
@@ -147,7 +147,7 @@ function fichaAlbum(c) {
   b.appendChild(la ? cartaHanafuda(c.id, c.rareza) : dorsoHanafuda());
   b.appendChild(el("span", "album-rareza " + c.rareza.toLowerCase(), c.rareza));
   if (c.cantidad > 1) b.appendChild(el("span", "album-cantidad", "×" + c.cantidad));
-  b.append(el("strong", null, la ? c.nombre : "Sin descubrir"), el("small", null, enUso ? "En uso" : la ? c.mes : ""));
+  b.append(el("strong", null, la ? c.nombre : "Sin descubrir"), el("small", null, enUso ? "En uso" : la ? c.mes : c.serie === "jefes" ? "Véncelo en la carrera" : ""));
   if (la) {
     b.title = "Ver en grande";
     b.addEventListener("click", () => abrirVitrina(c.id));

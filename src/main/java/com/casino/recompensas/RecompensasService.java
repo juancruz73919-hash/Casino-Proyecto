@@ -197,6 +197,11 @@ public class RecompensasService implements ObservadorRondas, Guardable {
         novedades.add(novedad);
     }
 
+    /** Experiencia ganada fuera de las mesas (la carrera de jefes). */
+    public synchronized void darExperiencia(long puntos) {
+        sumarExperiencia(puntos);
+    }
+
     private void sumarExperiencia(long puntos) {
         novedades.add(novedad("xp", "puntos", puntos));
         xp += puntos;
