@@ -1684,10 +1684,9 @@ async function iniciar() {
   }
 }
 
-// Marca de versión (abajo a la derecha): sirve para comprobar que el navegador cargó este archivo.
-// Cuando ya no la necesites, borra estas dos líneas.
-const VERSION_FRONTEND = "v24 · reglas y cartas en la mano";
-document.body.appendChild(el("p", "version", VERSION_FRONTEND));
+const VERSION_FRONTEND = "v25";                 // se ve en la ventana de ayuda
+// Abierto como programa (Casino.exe): mientras esta conexión siga viva, el servidor sabe que la ventana está abierta
+if (new URLSearchParams(location.search).has("app")) new EventSource("/api/presente");
 prepararCodigos();
 prepararTienda();
 prepararLogros();

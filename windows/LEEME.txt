@@ -1,0 +1,24 @@
+CASINO VIRTUAL
+
+Cómo abrirlo
+  1. Extrae toda la carpeta: clic derecho en el .zip y "Extraer todo".
+  2. Abre Casino.exe. No hace falta instalar nada.
+
+La primera vez, Windows puede mostrar "Windows protegió su PC", porque el
+programa no está firmado. Pulsa "Más información" y "Ejecutar de todas formas".
+
+Para cerrarlo, cierra la ventana. El juego se guarda solo.
+
+Tus partidas
+  Están en %LOCALAPPDATA%\Casino Virtual\partidas
+  (pega esa dirección en la barra del explorador de archivos).
+  Al cambiar a una versión nueva del casino no se pierden.
+  Si jugabas con "Iniciar casino.bat", copia ahí los archivos de la carpeta
+  "partidas" del proyecto, con el casino cerrado, para seguir donde ibas.
+
+Si algo falla
+  Mira %LOCALAPPDATA%\Casino Virtual\casino.log
+
+Todo se juega con chelines virtuales, nunca con dinero real.
+Incluye OpenJDK, con licencia GPL v2 con excepción de Classpath
+(ver la carpeta java\legal).

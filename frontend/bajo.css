@@ -1,0 +1,65 @@
+/*
+  Mesas en pantallas de poca altura (laptops): todo el juego se ve y se juega sin desplazarse.
+  Las fichas y los botones van en una sola fila, las manos se encogen y lo que sobra es para el juego.
+  --libre es el alto que le queda al tablero: pantalla menos barra, manos (--base) y bandeja (--bandeja).
+*/
+@media (min-width: 1000px) and (max-height: 790px) {
+  .fieltro { --bandeja: 94px; --base: 90px; --libre: calc(100vh - 262px); padding: 0 20px; }
+  .en-mesa .barra { padding: 3px 16px; } .barra .hud { --pieza: 36px; } .barra .hud .rc-caja { min-height: 38px; }
+  .en-mesa #principal { padding: 5px 12px 6px; }
+  #tablero { padding: 6px 0 2px; }
+
+  /* la bandeja, en una fila */
+  form.apuesta { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; height: var(--bandeja); box-sizing: border-box; margin: 0 -20px; padding: 5px 22px; }
+  .apuesta-fichas { display: grid; grid-template-columns: minmax(0, 1fr) 312px; align-items: center; gap: 18px; max-width: 1060px; justify-self: center; }
+  .estuche { padding: 5px 10px; } .ranura { height: 66px; padding-top: 3px; } .ranura .ficha { width: 47px; height: 47px; }
+  .rapidos { margin: 0; gap: 5px 6px; } .rapido { padding: 5px 9px; font-size: .84rem; } .exacto { margin-left: 0; } .exacto input { width: 84px; padding: 5px 8px; }
+  .jugar { width: 84px; height: 84px; --hunde: 0px; } .jugar-dibujo { height: 22px; } .jugar-icono { width: 22px; height: 22px; } .jugar-verbo { font-size: .9rem; line-height: 1.05; } .jugar-monto { font-size: .8rem; }
+  .fieltro:has(form.apuesta[hidden]) > #acciones button { padding: 12px 26px; }
+  .fieltro:has(form.apuesta[hidden]) .girar { padding: 12px 42px; } .retirar { padding: 13px 34px; font-size: 1.35rem; }
+  .fieltro > .resultado { padding: 5px 20px; bottom: calc(var(--bandeja) + var(--base) - 30px); }
+
+  /* las manos y tu apuesta: el monto se lee al lado de las fichas */
+  .guante-caja { width: 80px; height: 114px; }
+  .zona-pila { padding-bottom: 2px; } .zona-pila::before { width: 78px; height: 78px; bottom: 5px; }
+  .pila-fichas { min-height: 74px; padding-bottom: 8px; } .pila-placa { position: absolute; left: calc(100% + 34px); bottom: 26px; min-width: 0; padding: 1px 14px; } .pila-placa strong { font-size: 1.15rem; }
+
+  /* el zorro */
+  .crupier-zona { height: 82px; } .crupier-busto { width: 109px; height: 82px; } .crupier-mano { width: 38px; height: 60px; bottom: -28px; } .crupier-mano.izq { left: calc(50% - 92px); } .crupier-mano.der { left: calc(50% + 54px); }
+  .fieltro[data-juego="blackjack"], .fieltro[data-juego="dados"] { --mesa-y: 80px; }
+  .fieltro:is([data-juego="ruleta"], [data-juego="ruleta_europea"]:has(.en-espera)) .crupier-zona { top: calc(var(--mesa-y) - 76px); margin-top: 8px; }
+
+  /* cada juego llena lo que queda */
+  .fieltro[data-juego="blackjack"] #tablero { padding: 0; } .mesa-bj { --alto: clamp(74px, calc((var(--libre) - 150px) / 2), 104px); padding: 0 18px; }
+  .mesa-bj :is(.carta, .hueco-carta) { height: var(--alto); width: calc(var(--alto) * .71); } .mesa-bj .cartas { min-height: var(--alto); } .mesa-bj .mano h3 { margin: 0; font-size: 1rem; line-height: 1.3; }
+  .fieltro[data-juego="blackjack"] .crupier-mano { bottom: -14px; } .mesa-bj .mano h3 { position: relative; z-index: 3; text-shadow: 0 1px 4px #000; }
+  .fieltro[data-juego="dados"] #tablero { padding-top: 4px; } .mesa-dados { padding: 4px 22px 12px; } .mesa-dados .mano h3 { margin: 2px 0 4px; font-size: 1.1rem; } .dado3d { --lado: clamp(58px, calc((var(--libre) - 184px) * .62), 84px); } .mesa-dados .mano .cartas { min-height: clamp(84px, calc(var(--libre) - 176px), 124px); } .mesa-dados .hueco-dado { width: 66px; height: 66px; }
+  .fieltro[data-juego="tragamonedas"] .maquina { --sh: clamp(108px, calc((var(--libre) - 78px) / 1.72), 168px); padding: 22px; }
+  .fieltro[data-juego="tragamonedas"] .pagos { padding: 8px 16px; line-height: 1.6; }
+  .fieltro[data-juego="ruleta"] .rueda { width: clamp(240px, calc(var(--libre) - 26px), 440px); margin: 4px auto 2px; }
+  .fieltro[data-juego="ruleta"] .en-espera .rueda.premios { width: clamp(230px, calc(var(--libre) - 88px), 420px); } .fieltro[data-juego="ruleta"] .leyenda { padding: 8px 16px; line-height: 1.55; }
+  .en-espera .arte { height: auto; } .en-espera p { margin: 3px 0 0; font-size: .98rem; }
+  .fieltro[data-juego="ruleta_europea"] .en-espera .rueda.europea { width: clamp(230px, calc((var(--libre) - 104px) / .8), 480px); margin-bottom: 18px; }
+  .fieltro[data-juego="ruleta_europea"] .rueda { width: clamp(300px, calc((var(--libre) - 24px) / .8), 500px); }
+  .fieltro[data-juego="ruleta_europea"] .tapete-caja { margin-top: 62px; padding: 6px 8px; } .fieltro[data-juego="ruleta_europea"] .celda { padding-block: clamp(2px, calc((var(--libre) - 262px) / 14), 7px); } .fieltro[data-juego="ruleta_europea"] .controles-ruleta { margin-top: 3px; }
+  .pista { padding: 7px 10px; } .pista .via { --alto: clamp(50px, calc((var(--libre) - 74px) / 4), 92px); }
+  .cohete-grafico { width: clamp(380px, calc((var(--libre) - 52px) * 1.78), 760px); } .cohete-marcador { font-size: 3.2rem; margin-top: 4px; } .cohete-estado { margin-top: 3px; padding: 1px 16px; }
+  .torre { --piso: clamp(74px, calc((var(--libre) - 36px) / 3.35), 124px); } .tr-escala li { padding-block: clamp(0px, calc((var(--libre) - 292px) / 16), 6px); }
+  .pesca .pz-agua { width: clamp(520px, calc((var(--libre) - 38px) * 2.25), 980px); } .pz-pie { gap: 7px; } .pz-tabla { gap: 3px; } .pz-acuario { padding-block: 6px; }
+  .mostrador h3 { margin: 0 0 6px; font-size: 1.3rem; } .raspa { padding: 12px 16px; grid-template-columns: clamp(250px, calc(var(--libre) - 38px), 320px) 260px; } .raspa-marco { width: 100%; }
+
+  /* el aviso de un logro sale arriba: abajo taparía los botones */
+  .en-mesa .aviso-logro { top: 62px; bottom: auto; }
+
+}
+@media (min-width: 1000px) and (max-width: 1200px) and (max-height: 790px) {     /* la barra, en una sola fila */
+  .en-mesa .barra { flex-wrap: nowrap; gap: 10px; } .en-mesa .barra .hud { gap: 10px; flex: 1 1 0; } .en-mesa .barra :is(#moneda, .rc-multi, .mt-chip span) { display: none; } .barra .hud .hp-termo { width: 64px; }
+  .en-mesa .mesa-barra { gap: 10px; } .en-mesa .mesa-barra h2 { font-size: 1.1rem; white-space: nowrap; } .en-mesa .cuenta { flex-wrap: nowrap; gap: 8px; } .en-mesa .saldo-caja { white-space: nowrap; }
+  .apuesta-fichas { grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; }
+}
+@media (min-width: 1000px) {
+  /* el festival, colgado de la barra como la fiebre: no empuja el juego */
+  #festival.en-mesa:not([hidden]) { position: absolute; z-index: 8; top: 72px; right: 26px; width: auto; margin: 0; padding: 2px 14px; gap: 12px; }
+  #festival.en-mesa .faroles { display: none; } #festival.en-mesa .fs-texto strong { font-size: .95rem; } #festival.en-mesa .fs-texto span { display: none; } #festival.en-mesa .fs-tiempo { font-size: 1.15rem; } #festival.en-mesa .fs-ir { padding: 3px 12px; }
+}
+@media (min-width: 1000px) and (max-height: 790px) { #festival.en-mesa:not([hidden]) { top: 56px; } }

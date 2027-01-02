@@ -67,6 +67,20 @@ public class Servidor {
             throw new IOException("no encuentro frontend/index.html. Ejecuta desde la raíz del proyecto o pasa la carpeta frontend como primer argumento.");
         }
 
+        // Tres ranuras de guardado, en la carpeta partidas/ junto a frontend/
+        Path partidas = frontend.toAbsolutePath().normalize().resolveSibling("partidas");
+        HttpServer http = reservarPuerto(puerto, partidas);   // con el puerto reservado nunca hay dos servidores usando la partida
+        InstanciaUnica.apuntar(partidas);
+        servir(http, frontend, partidas);
+
+        String direccion = "http://127.0.0.1:" + puerto;
+        System.out.println("Casino listo en " + direccion + "  (frontend: " + frontend.toAbsolutePath() + ")");
+        System.out.println("Para cerrarlo, cierra esta ventana o pulsa Ctrl + C.");
+        abrirNavegador(direccion);
+    }
+
+    /** Monta el casino entero en ese servidor y lo arranca. Devuelve cómo apagarlo guardando la partida. */
+    static Runnable servir(HttpServer http, Path frontend, Path partidas) {
         Jugador jugador = new Jugador(1, "Jugador", ROL_JUGADOR);
         AcuarioService acuario = new AcuarioService();
         RegistroJuegos registro = JuegosDisponibles.crear(new GeneradorReal(), acuario);
@@ -121,14 +135,10 @@ public class Servidor {
         CarreraJefes jefes = new CarreraJefes(monto -> jugador.getBilletera().retirar(monto), monto -> jugador.getBilletera().depositar(monto),
                 recompensas::apuestaMaxima, premiosDeJefe(jugadorId, gacha, recompensas), new GeneradorReal());
 
-        // Tres ranuras de guardado, en la carpeta partidas/ junto a frontend/
-        Path partidas = frontend.toAbsolutePath().normalize().resolveSibling("partidas");
         GuardadoService guardado = new GuardadoService(partidas,
                 List.of(guardarSaldo(jugador, servicio), recompensas, misiones, logros, maestrias[0], mejoras, festival, tienda, gacha, acuario, codigos, jefes), servicio::cancelarRondas);
 
-        HttpServer http = reservarPuerto(puerto, partidas);
-        InstanciaUnica.apuntar(partidas);
-        guardado.arrancar();        // con el puerto ya reservado: así nunca hay dos servidores usando la partida
+        guardado.arrancar();
         http.createContext("/api", conGuardado(guardado, new ApiHandler(jugador, registro, servicio)));
         http.createContext("/api/codigos", conGuardado(guardado, new CodigosHandler(codigos)));
         http.createContext("/api/tienda", conGuardado(guardado, new TiendaHandler(tienda, () -> jugador.getBilletera().getSaldo())));
@@ -142,18 +152,16 @@ public class Servidor {
         http.createContext("/api/jefes", conGuardado(guardado, new JefesHandler(jefes, () -> jugador.getBilletera().getSaldo())));
         http.createContext("/api/partidas", conGuardado(guardado, new PartidasHandler(guardado)));
         http.createContext("/", new ArchivosEstaticos(frontend));
-        ExecutorService executor = Executors.newFixedThreadPool(8);
+        ExecutorService executor = Executors.newCachedThreadPool();   // cada ventana abierta ocupa un hilo (Presencia)
         http.setExecutor(executor);
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        Runnable apagar = () -> {
             http.stop(0);
             executor.shutdown();
             guardado.guardar();
-        }));
+        };
+        Runtime.getRuntime().addShutdownHook(new Thread(apagar));
         http.start();
-        String direccion = "http://127.0.0.1:" + puerto;
-        System.out.println("Casino listo en " + direccion + "  (frontend: " + frontend.toAbsolutePath() + ")");
-        System.out.println("Para cerrarlo, cierra esta ventana o pulsa Ctrl + C.");
-        abrirNavegador(direccion);
+        return apagar;
     }
 
     /** Si el puerto lo tiene un casino anterior, lo cierra y ocupa su lugar. */
@@ -258,7 +266,7 @@ public class Servidor {
         return puerto;
     }
 
-    private static Path buscarFrontend() throws IOException {
+    static Path buscarFrontend() throws IOException {
         try {
             Path clases = Path.of(Servidor.class.getProtectionDomain().getCodeSource().getLocation().toURI());
             for (Path p = clases; p != null; p = p.getParent()) {

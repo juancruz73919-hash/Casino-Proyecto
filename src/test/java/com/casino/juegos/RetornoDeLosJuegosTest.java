@@ -130,7 +130,7 @@ public class RetornoDeLosJuegosTest {
         for (String caballo : Carreras.CABALLOS) {
             long pagado = 0;
             for (int i = 0; i < 40_000; i++) pagado += jugar(new Carreras(azar), 100, caballo);
-            assertEquals(caballo, 50.0, pagado / 40_000.0, 1.5);
+            assertEquals(caballo, 95.0, pagado / 40_000.0, 3.0);
         }
     }
 

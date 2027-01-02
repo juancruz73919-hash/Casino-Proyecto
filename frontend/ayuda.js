@@ -34,9 +34,9 @@ const REGLAS = {
   },
   carreras: {
     pasos: ["Pon tus fichas y elige un caballo por su color.", "Los cuatro corren con la misma suerte.", "Si el tuyo llega primero, cobras."],
-    pagos: [["Gana tu caballo", "×2", "25 %"], ["Gana otro", "nada", "75 %"]],
-    vuelve: 50,
-    consejo: "Entre tú y yo: es la mesa que peor paga. Ven por la carrera, no por los chelines.",
+    pagos: [["Gana tu caballo", "×3,8", "25 %"], ["Gana otro", "nada", "75 %"]],
+    vuelve: 95,
+    consejo: "No hay favorito: el que ganó la última carrera no tiene ni más ni menos suerte en la siguiente.",
   },
   ruleta_europea: {
     pasos: ["Pon tus fichas y elige una casilla del tapete.", "Gira la rueda: la bola cae en un número del 0 al 36.", "Si tu casilla incluye ese número, cobras. El 0 solo paga a quien apostó al 0."],
@@ -136,7 +136,7 @@ const Ayuda = (() => {
     sesion.juegos.forEach((j) => juegos.appendChild(Recompensas.boton("secundario", j.nombre, () => { sonar("tic"); reglas(j, true); })));
     const temas = el("dl", "ay-temas");
     TEMAS_AYUDA.forEach(([t, d]) => { const caja = el("div"); caja.append(el("dt", null, t), el("dd", null, d)); temas.appendChild(caja); });
-    c.append(arriba, el("h3", null, "Reglas de cada mesa"), juegos, el("h3", null, "Cómo avanzas"), temas);
+    c.append(arriba, el("h3", null, "Reglas de cada mesa"), juegos, el("h3", null, "Cómo avanzas"), temas, el("p", "ay-version", "Casino Virtual " + VERSION_FRONTEND));
   }
 
   /* ---------- el recorrido: un foco sobre cada cosa y el zorro explicándola ---------- */

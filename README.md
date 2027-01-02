@@ -8,6 +8,12 @@ El servidor está hecho en Java y decide todos los resultados y premios. La pág
 
 ## Cómo abrirlo
 
+### Solo para jugar (Windows)
+
+Consigue `Casino-Windows.zip`, extrae toda la carpeta y abre `Casino.exe`. No hay que instalar nada: Java va incluido. El juego sale en su propia ventana, se guarda solo y se apaga al cerrarla.
+
+### Para modificar el código
+
 Necesitas un **JDK 17 o más nuevo** ([descárgalo aquí](https://adoptium.net)).
 
 **En Windows:** haz doble clic en `Iniciar casino.bat`. Compila el proyecto, arranca el servidor y abre el navegador.
@@ -33,7 +39,7 @@ Lo que vuelve es la media de cada 100 chelines apostados, sin contar bonos. El b
 | Dados contra la casa | Gana la suma más alta | 100 |
 | Tragamonedas | Tres figuras iguales | 94 |
 | Ruleta de premios | Veinte casillas, casi ninguna te deja sin nada | 95 |
-| Carrera de caballos | Acierta el color del ganador | 50 |
+| Carrera de caballos | Acierta el color del ganador | 95 |
 | Ruleta europea | Números, colores, docenas y columnas | 97 |
 | Cohete | Retírate antes de que explote | 96 |
 | Raspa y gana | Tres cartones, de 500 a 1.500 chelines | 90 a 96 |
@@ -64,6 +70,7 @@ src/main/java/com/casino/
   jefes/         carrera de jefes
   guardado/      las tres ranuras
 src/test/java/   pruebas automáticas
+windows/         lo que hace falta para crear Casino.exe
 frontend/        la página (empieza en index.html y app.js)
 ```
 
@@ -82,6 +89,16 @@ mvn test
 ```
 
 Comprueban, entre otras cosas, que cada juego devuelve lo que dice su ayuda, que la piedad del gacha y de los cofres se cumple y que las partidas no se mezclan ni se pierden. Maven descarga JUnit la primera vez y solo lo usa para las pruebas.
+
+## Crear Casino.exe
+
+Con Python 3.9 o más nuevo y el JDK, desde cualquier sistema:
+
+```bash
+python windows/empaquetar.py
+```
+
+Deja `Casino-Windows.zip` en `target/windows/`. La primera vez descarga el compilador y el Java para Windows. El zip no se sube al repositorio, porque pesa unos 31 MB.
 
 ## Colaborar
 

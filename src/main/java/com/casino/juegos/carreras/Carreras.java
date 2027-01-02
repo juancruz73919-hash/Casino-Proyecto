@@ -16,14 +16,14 @@ import java.util.Map;
  * Carrera de 4 caballos (rojo, azul, verde, morado). La única decisión del jugador es el color:
  * cada color es una acción ("rojo", "azul"...). La carrera se simula entera en el servidor y se
  * guarda paso a paso en datos.pasos para que el frontend la anime.
- * Los cuatro caballos tienen la misma probabilidad (25%). Si aciertas recibes PAGO_ACIERTO veces
- * lo apostado (2 = el doble, como el resto de juegos 1:1).
+ * Los cuatro caballos tienen la misma probabilidad (25%). Si aciertas recibes PAGO_ACIERTO % de lo
+ * apostado (380 = ×3,8), así que el retorno teórico es 95%.
  */
 public class Carreras implements Juego {
     public static final List<String> CABALLOS = List.of("rojo", "azul", "verde", "morado");
 
     private static final int META = 20;          // posición que hay que alcanzar
-    private static final int PAGO_ACIERTO = 2;   // multiplicador del total apostado al acertar
+    private static final int PAGO_ACIERTO = 380; // % de lo apostado que recibes al acertar
     private static final int MAX_PASOS = 1000;   // seguro contra carreras infinitas
 
     private final GeneradorAleatorio generador;
@@ -68,8 +68,8 @@ public class Carreras implements Juego {
 
         String nombreGanador = CABALLOS.get(ganador);
         if (nombreGanador.equals(elegido)) {
-            resultado = new ResultadoJuego(ResultadoJuego.Tipo.GANA, apuesta.monto() * PAGO_ACIERTO,
-                    "¡Ganó el caballo " + nombreGanador + "! Acertaste.");
+            resultado = new ResultadoJuego(ResultadoJuego.Tipo.GANA, apuesta.monto() * PAGO_ACIERTO / 100,
+                    "¡Ganó el caballo " + nombreGanador + "! Cobras ×3,8.");
         } else {
             resultado = new ResultadoJuego(ResultadoJuego.Tipo.PIERDE, 0,
                     "Ganó el caballo " + nombreGanador + ". Elegiste el " + elegido + ".");
